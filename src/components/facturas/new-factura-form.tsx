@@ -371,7 +371,7 @@ export function NewFacturaForm({
         <section className={`${panelClass} space-y-4`}>
           <PanelHeading
             title="Archivos adjuntos"
-            description="Hasta 10 archivos; en el sistema se guardan en un solo ZIP."
+            description="Hasta 10 archivos (PDF, XML, ZIP o RAR); se guardan en un solo ZIP y se envían juntos por correo."
           />
 
           <FacturaArchiveFilesInput

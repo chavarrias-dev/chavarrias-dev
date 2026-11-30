@@ -5,6 +5,11 @@ import {
   validateArchiveFile,
 } from "@/lib/archive-file";
 import {
+  contentTypeForFacturaArchive,
+  validateFacturaArchiveFile,
+  verifyFacturaArchiveFileMagic,
+} from "@/lib/factura-archive";
+import {
   contentTypeForPedimentoArchive,
   validatePedimentoArchiveFile,
   verifyPedimentoArchiveFileMagic,
@@ -135,6 +140,43 @@ export async function uploadCrmAttachmentFromBrowser(
       file,
       objectPath,
       contentTypeForPedimentoArchive(validated.kind),
+      onProgress,
+    );
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Error al subir el archivo";
+    return { ok: false, error: message };
+  }
+
+  const supabase = createSupabaseBrowserClient();
+  const { data } = supabase.storage
+    .from(CRM_DOCUMENTS_BUCKET)
+    .getPublicUrl(objectPath);
+
+  return { ok: true, url: data.publicUrl };
+}
+
+/** Facturas: PDF, XML, ZIP o RAR. */
+export async function uploadFacturaAttachmentFromBrowser(
+  file: File,
+  objectPath: string,
+  onProgress?: UploadProgressCallback,
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const validated = validateFacturaArchiveFile(file);
+  if (!validated.ok) {
+    return { ok: false, error: validated.error };
+  }
+  const magic = await verifyFacturaArchiveFileMagic(file, validated.kind);
+  if (!magic.ok) {
+    return { ok: false, error: magic.error };
+  }
+
+  try {
+    onProgress?.(0);
+    await uploadFileWithProgress(
+      file,
+      objectPath,
+      contentTypeForFacturaArchive(validated.kind),
       onProgress,
     );
   } catch (error) {

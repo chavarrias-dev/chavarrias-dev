@@ -5,22 +5,26 @@ import { CheckCircle2, Loader2, X } from "lucide-react";
 import {
   FACTURA_ARCHIVE_FILES_HINT,
   FACTURA_MAX_ARCHIVE_FILES,
+  type FacturaArchiveKind,
 } from "@/lib/factura-archive-constants";
 import {
-  validatePedimentoArchiveFile,
-  verifyPedimentoArchiveFileMagic,
-} from "@/lib/pedimento-archive";
+  validateFacturaArchiveFile,
+  verifyFacturaArchiveFileMagic,
+} from "@/lib/factura-archive";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { uploadCrmAttachmentFromBrowser } from "@/lib/upload-archive-client";
+import { uploadFacturaAttachmentFromBrowser } from "@/lib/upload-archive-client";
 
 const inputClass =
   "block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-[#227DE8]/10 file:px-4 file:py-2 file:text-sm file:font-medium file:text-[#227DE8] transition-all duration-200 file:transition-colors hover:file:bg-[#227DE8]/20";
+
+const FACTURA_ACCEPT =
+  ".pdf,.xml,.zip,.rar,application/pdf,application/xml,text/xml,application/zip,application/x-zip-compressed,application/vnd.rar,application/x-rar-compressed";
 
 type UploadedItem = {
   id: string;
   fileName: string;
   publicUrl: string;
-  kind: "pdf" | "zip" | "rar";
+  kind: FacturaArchiveKind;
   sourceFile: File;
   uploading: boolean;
   progress: number;
@@ -81,12 +85,12 @@ export function FacturaArchiveFilesInput({
   }, [items, onPdfSelected]);
 
   async function uploadOne(file: File) {
-    const validated = validatePedimentoArchiveFile(file);
+    const validated = validateFacturaArchiveFile(file);
     if (!validated.ok) {
       setFormError(validated.error);
       return;
     }
-    const magic = await verifyPedimentoArchiveFileMagic(file, validated.kind);
+    const magic = await verifyFacturaArchiveFileMagic(file, validated.kind);
     if (!magic.ok) {
       setFormError(magic.error);
       return;
@@ -120,7 +124,7 @@ export function FacturaArchiveFilesInput({
       }
 
       const objectPath = `facturas/${user.id}/${crypto.randomUUID()}.${validated.kind}`;
-      const result = await uploadCrmAttachmentFromBrowser(
+      const result = await uploadFacturaAttachmentFromBrowser(
         file,
         objectPath,
         (percent) => {
@@ -206,6 +210,7 @@ export function FacturaArchiveFilesInput({
         id={id}
         type="file"
         multiple
+        accept={FACTURA_ACCEPT}
         className={inputClass}
         onChange={(event) => {
           void onFilesPicked(event.target.files);

@@ -101,16 +101,20 @@ function sanitizeAttachmentFilename(numeroFactura: string): string {
   return `${base}.pdf`;
 }
 
-function archiveKindFromUrl(url: string): "pdf" | "zip" | "rar" | null {
+function archiveKindFromUrl(
+  url: string,
+): "pdf" | "xml" | "zip" | "rar" | null {
   try {
     const path = new URL(url).pathname.toLowerCase();
     if (path.endsWith(".pdf")) return "pdf";
+    if (path.endsWith(".xml")) return "xml";
     if (path.endsWith(".zip")) return "zip";
     if (path.endsWith(".rar")) return "rar";
     return null;
   } catch {
     const lower = url.toLowerCase();
     if (lower.includes(".pdf")) return "pdf";
+    if (lower.includes(".xml")) return "xml";
     if (lower.includes(".zip")) return "zip";
     if (lower.includes(".rar")) return "rar";
     return null;
@@ -141,6 +145,15 @@ async function loadAttachmentsFromStoredUrl(
         content: buffer,
       },
     ];
+  }
+
+  if (kind === "xml") {
+    const segment = archivoUrl.split("?")[0]?.split("/").pop() ?? "";
+    const filename =
+      segment && segment.toLowerCase().endsWith(".xml")
+        ? segment
+        : `${numeroFactura.trim().replace(/[^\w.-]+/g, "_") || "factura"}.xml`;
+    return [{ filename, content: buffer }];
   }
 
   if (kind === "zip") {

@@ -179,8 +179,8 @@ export function EditFacturaForm({
           </label>
           <FacturaArchiveFilesInput id="archivo" />
           <p className="mt-1.5 text-xs text-slate-500">
-            Puedes subir hasta 10 archivos. Se comprimen en un solo ZIP en el
-            sistema y se envían todos por correo.
+            Puedes subir hasta 10 archivos (PDF, XML, ZIP o RAR). Se comprimen
+            en un solo ZIP en el sistema y se envían todos por correo.
           </p>
         </div>
 
