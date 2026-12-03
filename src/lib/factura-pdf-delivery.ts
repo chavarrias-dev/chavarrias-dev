@@ -125,19 +125,28 @@ export async function sendFacturaEmail(input: {
       : [];
 
   if (isFacturaSmtpConfigured()) {
-    console.info("[factura-email] sending via SMTP", {
-      from: getFacturaSmtpFromHeader(),
-      to: input.to,
-    });
-    await sendFacturaSmtpEmail({
-      to: [input.to],
-      replyTo: FACTURA_EMAIL_REPLY_TO,
-      subject,
-      text: html.replace(/<[^>]+>/g, " "),
-      html,
-      attachments,
-    });
-    return;
+    try {
+      console.info("[factura-email] sending via SMTP", {
+        from: getFacturaSmtpFromHeader(),
+        to: input.to,
+      });
+      await sendFacturaSmtpEmail({
+        to: [input.to],
+        replyTo: FACTURA_EMAIL_REPLY_TO,
+        subject,
+        text: html.replace(/<[^>]+>/g, " "),
+        html,
+        attachments,
+      });
+      return;
+    } catch (smtpError) {
+      const message =
+        smtpError instanceof Error ? smtpError.message : String(smtpError);
+      console.error("[factura-email] SMTP failed, trying Resend fallback", message);
+      if (!/Invalid login|BadCredentials|535|Username and Password|App Password/i.test(message)) {
+        throw smtpError;
+      }
+    }
   }
 
   const apiKey = process.env.RESEND_API_KEY?.trim() ?? "";
@@ -149,7 +158,7 @@ export async function sendFacturaEmail(input: {
   });
   if (!apiKey) {
     throw new Error(
-      "Configura FACTURA_SMTP_PASS (o RESEND_API_KEY) para enviar facturas",
+      "Google SMTP rechazó la contraseña. Usa una App Password en FACTURA_SMTP_PASS (o configura RESEND_API_KEY).",
     );
   }
 

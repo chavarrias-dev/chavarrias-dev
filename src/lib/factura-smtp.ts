@@ -59,23 +59,41 @@ export async function sendFacturaSmtpEmail(
     throw new Error("El cliente no tiene correo electrónico");
   }
 
+  const host = process.env.FACTURA_SMTP_HOST?.trim() || "smtp.gmail.com";
+  const port = Number(process.env.FACTURA_SMTP_PORT?.trim() || "465");
+  const secure = port === 465;
+
   const transporter = nodemailer.createTransport({
-    host: process.env.FACTURA_SMTP_HOST?.trim() || "smtp.gmail.com",
-    port: Number(process.env.FACTURA_SMTP_PORT?.trim() || "465"),
-    secure: true,
-    auth: { user, pass },
+    host,
+    port,
+    secure,
+    auth: {
+      user,
+      // App Passwords de Google a veces vienen con espacios.
+      pass: pass.replace(/\s+/g, ""),
+    },
   });
 
-  await transporter.sendMail({
-    from: getFacturaSmtpFromHeader(),
-    to,
-    replyTo: input.replyTo,
-    subject: input.subject,
-    text: input.text,
-    html: input.html,
-    attachments: input.attachments?.map((file) => ({
-      filename: file.filename,
-      content: file.content,
-    })),
-  });
+  try {
+    await transporter.sendMail({
+      from: getFacturaSmtpFromHeader(),
+      to,
+      replyTo: input.replyTo,
+      subject: input.subject,
+      text: input.text,
+      html: input.html,
+      attachments: input.attachments?.map((file) => ({
+        filename: file.filename,
+        content: file.content,
+      })),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/Invalid login|BadCredentials|535/i.test(message)) {
+      throw new Error(
+        "Google rechazó usuario/contraseña SMTP (535). Usa una App Password de la cuenta facturacion@chavarrias.com.mx (no la contraseña normal) en FACTURA_SMTP_PASS.",
+      );
+    }
+    throw error;
+  }
 }

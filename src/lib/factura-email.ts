@@ -239,26 +239,36 @@ export async function sendFacturaInvoiceEmail(
 
   // Preferir SMTP de Google → queda en Enviados de facturacion@.
   if (isFacturaSmtpConfigured()) {
-    console.info("[factura-email] sending via SMTP", {
-      from: getFacturaSmtpFromHeader(),
-      to,
-      attachments: attachments.length,
-    });
-    await sendFacturaSmtpEmail({
-      to,
-      replyTo: FACTURA_EMAIL_REPLY_TO,
-      subject,
-      text,
-      html,
-      attachments,
-    });
-    return;
+    try {
+      console.info("[factura-email] sending via SMTP", {
+        from: getFacturaSmtpFromHeader(),
+        to,
+        attachments: attachments.length,
+      });
+      await sendFacturaSmtpEmail({
+        to,
+        replyTo: FACTURA_EMAIL_REPLY_TO,
+        subject,
+        text,
+        html,
+        attachments,
+      });
+      return;
+    } catch (smtpError) {
+      const message =
+        smtpError instanceof Error ? smtpError.message : String(smtpError);
+      console.error("[factura-email] SMTP failed, trying Resend fallback", message);
+      // Si Google rechaza login, intentamos Resend para no perder el envío.
+      if (!/Invalid login|BadCredentials|535|Username and Password/i.test(message)) {
+        throw smtpError;
+      }
+    }
   }
 
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) {
     throw new Error(
-      "Configura FACTURA_SMTP_PASS (o RESEND_API_KEY) para enviar facturas",
+      "Google SMTP rechazó la contraseña. Crea una App Password en Google y ponla en FACTURA_SMTP_PASS (o configura RESEND_API_KEY).",
     );
   }
 
