@@ -9,17 +9,22 @@ import {
   loadFacturaEmailTemplateSettings,
   resolveFacturaEmailBodyText,
 } from "@/lib/factura-email-settings";
+import {
+  getFacturaSmtpFromHeader,
+  isFacturaSmtpConfigured,
+  sendFacturaSmtpEmail,
+} from "@/lib/factura-smtp";
 
 const COMPANY_NAME = "Chavarrias Servicios Aduanales";
 
-/** From debe ser @chavarrias.com.mx (dominio verificado en Resend). No puede ser Gmail. */
+/** Fallback From para Resend si SMTP no está configurado. */
 const VERIFIED_FACTURA_FROM =
   "Chavarrias Servicios Aduanales <facturacion@chavarrias.com.mx>";
 
-/** Destino real de las respuestas (Gmail). */
+/** Destino de respuestas si el cliente contesta. */
 const FACTURA_EMAIL_REPLY_TO =
   process.env.FACTURA_EMAIL_REPLY_TO?.trim() ||
-  "facturacionchavarrias@gmail.com";
+  "facturacion@chavarrias.com.mx";
 
 export type SendFacturaInvoiceEmailInput = {
   /** Destinatarios (siempre incluye el correo del cliente). */
@@ -184,11 +189,6 @@ export async function sendFacturaInvoiceEmail(
   supabase: SupabaseClient,
   input: SendFacturaInvoiceEmailInput,
 ): Promise<void> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  if (!apiKey) {
-    throw new Error("RESEND_API_KEY is not configured");
-  }
-
   const to = input.toEmails.map((email) => email.trim()).filter(Boolean);
   if (to.length === 0) {
     throw new Error("El cliente no tiene correo electrónico");
@@ -233,14 +233,43 @@ export async function sendFacturaInvoiceEmail(
     attachments.push(...stored);
   }
 
+  const subject = buildFacturaEmailSubject(input.numeroFactura);
+  const text = buildFacturaEmailPlainText(bodyText);
+  const html = buildFacturaEmailHtml(bodyText, settings.signatureUrl);
+
+  // Preferir SMTP de Google → queda en Enviados de facturacion@.
+  if (isFacturaSmtpConfigured()) {
+    console.info("[factura-email] sending via SMTP", {
+      from: getFacturaSmtpFromHeader(),
+      to,
+      attachments: attachments.length,
+    });
+    await sendFacturaSmtpEmail({
+      to,
+      replyTo: FACTURA_EMAIL_REPLY_TO,
+      subject,
+      text,
+      html,
+      attachments,
+    });
+    return;
+  }
+
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error(
+      "Configura FACTURA_SMTP_PASS (o RESEND_API_KEY) para enviar facturas",
+    );
+  }
+
   const resend = new Resend(apiKey);
   const { error } = await resend.emails.send({
     from: getFacturaEmailFrom(),
     to,
     replyTo: FACTURA_EMAIL_REPLY_TO,
-    subject: buildFacturaEmailSubject(input.numeroFactura),
-    text: buildFacturaEmailPlainText(bodyText),
-    html: buildFacturaEmailHtml(bodyText, settings.signatureUrl),
+    subject,
+    text,
+    html,
     ...(attachments.length > 0 ? { attachments } : {}),
   });
 

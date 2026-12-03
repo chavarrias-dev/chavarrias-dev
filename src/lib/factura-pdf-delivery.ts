@@ -2,6 +2,11 @@ import "server-only";
 
 import JSZip from "jszip";
 import { Resend } from "resend";
+import {
+  getFacturaSmtpFromHeader,
+  isFacturaSmtpConfigured,
+  sendFacturaSmtpEmail,
+} from "@/lib/factura-smtp";
 
 export type ZipArchiveEntry = {
   name: string;
@@ -50,7 +55,7 @@ const VERIFIED_FACTURA_FROM =
 
 const FACTURA_EMAIL_REPLY_TO =
   process.env.FACTURA_EMAIL_REPLY_TO?.trim() ||
-  "facturacionchavarrias@gmail.com";
+  "facturacion@chavarrias.com.mx";
 
 function facturaFromAddress(): string {
   const configured = process.env.RESEND_FROM_EMAIL?.trim();
@@ -103,6 +108,38 @@ export async function sendFacturaEmail(input: {
   pdfBytes?: Uint8Array | null;
   pdfFileName?: string;
 }): Promise<void> {
+  const clientName = input.clientName.trim() || "cliente";
+  const numero = input.numeroFactura.trim();
+  const fecha = formatFacturaFecha(input.fecha);
+  const monto = formatFacturaMonto(input.monto);
+  const html = `<p>Estimado ${escapeHtml(clientName)}, le enviamos adjunta su factura ${escapeHtml(numero)} con fecha ${escapeHtml(fecha)} por un monto de ${escapeHtml(monto)}. Cualquier duda estamos a sus órdenes. Chavarrias Servicios Aduanales</p>`;
+  const subject = `Factura ${numero} - Chavarrias Servicios Aduanales`;
+  const attachments =
+    input.pdfBytes && input.pdfFileName
+      ? [
+          {
+            filename: input.pdfFileName,
+            content: Buffer.from(input.pdfBytes),
+          },
+        ]
+      : [];
+
+  if (isFacturaSmtpConfigured()) {
+    console.info("[factura-email] sending via SMTP", {
+      from: getFacturaSmtpFromHeader(),
+      to: input.to,
+    });
+    await sendFacturaSmtpEmail({
+      to: [input.to],
+      replyTo: FACTURA_EMAIL_REPLY_TO,
+      subject,
+      text: html.replace(/<[^>]+>/g, " "),
+      html,
+      attachments,
+    });
+    return;
+  }
+
   const apiKey = process.env.RESEND_API_KEY?.trim() ?? "";
   const from = facturaFromAddress();
   console.info("[factura-email] config", {
@@ -111,35 +148,19 @@ export async function sendFacturaEmail(input: {
     to: input.to,
   });
   if (!apiKey) {
-    console.error(
-      "[factura-email] RESEND_API_KEY no está en process.env. Agrégala en .env.local y en el entorno de producción.",
+    throw new Error(
+      "Configura FACTURA_SMTP_PASS (o RESEND_API_KEY) para enviar facturas",
     );
-    throw new Error("RESEND_API_KEY is not configured");
   }
-
-  const clientName = input.clientName.trim() || "cliente";
-  const numero = input.numeroFactura.trim();
-  const fecha = formatFacturaFecha(input.fecha);
-  const monto = formatFacturaMonto(input.monto);
-  const html = `<p>Estimado ${escapeHtml(clientName)}, le enviamos adjunta su factura ${escapeHtml(numero)} con fecha ${escapeHtml(fecha)} por un monto de ${escapeHtml(monto)}. Cualquier duda estamos a sus órdenes. Chavarrias Servicios Aduanales</p>`;
 
   const resend = new Resend(apiKey);
   const { data, error } = await resend.emails.send({
     from,
     to: input.to,
     replyTo: FACTURA_EMAIL_REPLY_TO,
-    subject: `Factura ${numero} - Chavarrias Servicios Aduanales`,
+    subject,
     html,
-    ...(input.pdfBytes && input.pdfFileName
-      ? {
-          attachments: [
-            {
-              filename: input.pdfFileName,
-              content: Buffer.from(input.pdfBytes),
-            },
-          ],
-        }
-      : {}),
+    ...(attachments.length > 0 ? { attachments } : {}),
   });
 
   if (error) {
