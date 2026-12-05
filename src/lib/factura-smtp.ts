@@ -27,7 +27,14 @@ function getFacturaSmtpUser(): string {
 }
 
 function getFacturaSmtpPass(): string {
-  return process.env.FACTURA_SMTP_PASS?.trim() || "";
+  let pass = process.env.FACTURA_SMTP_PASS?.trim() || "";
+  if (
+    (pass.startsWith('"') && pass.endsWith('"')) ||
+    (pass.startsWith("'") && pass.endsWith("'"))
+  ) {
+    pass = pass.slice(1, -1);
+  }
+  return pass;
 }
 
 export function isFacturaSmtpConfigured(): boolean {
@@ -91,7 +98,7 @@ export async function sendFacturaSmtpEmail(
     const message = error instanceof Error ? error.message : String(error);
     if (/Invalid login|BadCredentials|535/i.test(message)) {
       throw new Error(
-        "Google rechazó usuario/contraseña SMTP (535). Usa una App Password de la cuenta facturacion@chavarrias.com.mx (no la contraseña normal) en FACTURA_SMTP_PASS.",
+        "Google rechazó el login SMTP. En la cuenta facturacion@chavarrias.com.mx activa verificación en 2 pasos y crea una App Password (https://myaccount.google.com/apppasswords). Pon esa clave de 16 caracteres en FACTURA_SMTP_PASS (no uses la contraseña normal).",
       );
     }
     throw error;

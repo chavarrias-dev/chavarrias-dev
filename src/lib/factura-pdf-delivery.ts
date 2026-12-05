@@ -1,7 +1,6 @@
 import "server-only";
 
 import JSZip from "jszip";
-import { Resend } from "resend";
 import {
   getFacturaSmtpFromHeader,
   isFacturaSmtpConfigured,
@@ -49,32 +48,9 @@ export function facturaPdfFileName(numeroFactura: string): string {
   return base.toLowerCase().endsWith(".pdf") ? base : `${base}.pdf`;
 }
 
-/** From debe ser @chavarrias.com.mx (dominio verificado en Resend). No puede ser Gmail. */
-const VERIFIED_FACTURA_FROM =
-  "Chavarrias Servicios Aduanales <facturacion@chavarrias.com.mx>";
-
 const FACTURA_EMAIL_REPLY_TO =
   process.env.FACTURA_EMAIL_REPLY_TO?.trim() ||
   "facturacion@chavarrias.com.mx";
-
-function facturaFromAddress(): string {
-  const configured = process.env.RESEND_FROM_EMAIL?.trim();
-  if (!configured) return VERIFIED_FACTURA_FROM;
-
-  const address = configured.match(/<([^>]+)>/)?.[1] ?? configured;
-  const domain = address.split("@")[1]?.trim().toLowerCase() ?? "";
-  if (domain === "chavarrias.com.mx") {
-    return configured.includes("<")
-      ? configured
-      : `Chavarrias Servicios Aduanales <${configured}>`;
-  }
-
-  console.warn(
-    "[factura-email] RESEND_FROM_EMAIL no usa chavarrias.com.mx; se usa el remitente verificado",
-    { configuredDomain: domain || null },
-  );
-  return VERIFIED_FACTURA_FROM;
-}
 
 function escapeHtml(value: string): string {
   return value
@@ -124,58 +100,22 @@ export async function sendFacturaEmail(input: {
         ]
       : [];
 
-  if (isFacturaSmtpConfigured()) {
-    try {
-      console.info("[factura-email] sending via SMTP", {
-        from: getFacturaSmtpFromHeader(),
-        to: input.to,
-      });
-      await sendFacturaSmtpEmail({
-        to: [input.to],
-        replyTo: FACTURA_EMAIL_REPLY_TO,
-        subject,
-        text: html.replace(/<[^>]+>/g, " "),
-        html,
-        attachments,
-      });
-      return;
-    } catch (smtpError) {
-      const message =
-        smtpError instanceof Error ? smtpError.message : String(smtpError);
-      console.error("[factura-email] SMTP failed, trying Resend fallback", message);
-      if (!/Invalid login|BadCredentials|535|Username and Password|App Password/i.test(message)) {
-        throw smtpError;
-      }
-    }
-  }
-
-  const apiKey = process.env.RESEND_API_KEY?.trim() ?? "";
-  const from = facturaFromAddress();
-  console.info("[factura-email] config", {
-    resendApiKeyLoaded: apiKey.length > 0,
-    from,
-    to: input.to,
-  });
-  if (!apiKey) {
+  if (!isFacturaSmtpConfigured()) {
     throw new Error(
-      "Google SMTP rechazó la contraseña. Usa una App Password en FACTURA_SMTP_PASS (o configura RESEND_API_KEY).",
+      "Falta FACTURA_SMTP_USER / FACTURA_SMTP_PASS. Sin SMTP de Google el correo no aparece en Enviados.",
     );
   }
 
-  const resend = new Resend(apiKey);
-  const { data, error } = await resend.emails.send({
-    from,
+  console.info("[factura-email] sending via SMTP", {
+    from: getFacturaSmtpFromHeader(),
     to: input.to,
+  });
+  await sendFacturaSmtpEmail({
+    to: [input.to],
     replyTo: FACTURA_EMAIL_REPLY_TO,
     subject,
+    text: html.replace(/<[^>]+>/g, " "),
     html,
-    ...(attachments.length > 0 ? { attachments } : {}),
+    attachments,
   });
-
-  if (error) {
-    console.error("[factura-email] resend.emails.send error", error);
-    throw new Error(error.message);
-  }
-
-  console.info("[factura-email] sent", { id: data?.id ?? null });
 }

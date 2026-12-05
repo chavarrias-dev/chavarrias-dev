@@ -2,7 +2,6 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import JSZip from "jszip";
-import { Resend } from "resend";
 import { facturaPdfFileName } from "@/lib/factura-pdf-delivery";
 import {
   buildFacturaEmailTemplateVars,
@@ -16,10 +15,6 @@ import {
 } from "@/lib/factura-smtp";
 
 const COMPANY_NAME = "Chavarrias Servicios Aduanales";
-
-/** Fallback From para Resend si SMTP no está configurado. */
-const VERIFIED_FACTURA_FROM =
-  "Chavarrias Servicios Aduanales <facturacion@chavarrias.com.mx>";
 
 /** Destino de respuestas si el cliente contesta. */
 const FACTURA_EMAIL_REPLY_TO =
@@ -50,27 +45,6 @@ function escapeHtml(value: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-}
-
-function getFacturaEmailFrom(): string {
-  const configured =
-    process.env.FACTURA_RESEND_FROM_EMAIL?.trim() ||
-    process.env.RESEND_FROM_EMAIL?.trim();
-  if (!configured) return VERIFIED_FACTURA_FROM;
-
-  const address = configured.match(/<([^>]+)>/)?.[1] ?? configured;
-  const domain = address.split("@")[1]?.trim().toLowerCase() ?? "";
-  if (domain === "chavarrias.com.mx") {
-    return configured.includes("<")
-      ? configured
-      : `${COMPANY_NAME} <${configured}>`;
-  }
-
-  console.warn(
-    "[factura-email] remitente no usa chavarrias.com.mx; se usa el verificado",
-    { configuredDomain: domain || null },
-  );
-  return VERIFIED_FACTURA_FROM;
 }
 
 export function buildFacturaEmailSubject(numeroFactura: string): string {
@@ -237,53 +211,25 @@ export async function sendFacturaInvoiceEmail(
   const text = buildFacturaEmailPlainText(bodyText);
   const html = buildFacturaEmailHtml(bodyText, settings.signatureUrl);
 
-  // Preferir SMTP de Google → queda en Enviados de facturacion@.
-  if (isFacturaSmtpConfigured()) {
-    try {
-      console.info("[factura-email] sending via SMTP", {
-        from: getFacturaSmtpFromHeader(),
-        to,
-        attachments: attachments.length,
-      });
-      await sendFacturaSmtpEmail({
-        to,
-        replyTo: FACTURA_EMAIL_REPLY_TO,
-        subject,
-        text,
-        html,
-        attachments,
-      });
-      return;
-    } catch (smtpError) {
-      const message =
-        smtpError instanceof Error ? smtpError.message : String(smtpError);
-      console.error("[factura-email] SMTP failed, trying Resend fallback", message);
-      // Si Google rechaza login, intentamos Resend para no perder el envío.
-      if (!/Invalid login|BadCredentials|535|Username and Password/i.test(message)) {
-        throw smtpError;
-      }
-    }
-  }
-
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  if (!apiKey) {
+  // Solo SMTP de Google: así el correo queda en Enviados de facturacion@.
+  // Resend NO escribe en Enviados; no usamos fallback silencioso.
+  if (!isFacturaSmtpConfigured()) {
     throw new Error(
-      "Google SMTP rechazó la contraseña. Crea una App Password en Google y ponla en FACTURA_SMTP_PASS (o configura RESEND_API_KEY).",
+      "Falta FACTURA_SMTP_USER / FACTURA_SMTP_PASS. Sin SMTP de Google el correo no aparece en Enviados.",
     );
   }
 
-  const resend = new Resend(apiKey);
-  const { error } = await resend.emails.send({
-    from: getFacturaEmailFrom(),
+  console.info("[factura-email] sending via SMTP", {
+    from: getFacturaSmtpFromHeader(),
+    to,
+    attachments: attachments.length,
+  });
+  await sendFacturaSmtpEmail({
     to,
     replyTo: FACTURA_EMAIL_REPLY_TO,
     subject,
     text,
     html,
-    ...(attachments.length > 0 ? { attachments } : {}),
+    attachments,
   });
-
-  if (error) {
-    throw new Error(error.message);
-  }
 }
