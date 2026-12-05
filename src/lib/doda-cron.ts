@@ -78,7 +78,7 @@ async function fetchMonitoredDodaBatch(
 }
 
 /**
- * Re-checks up to 5 monitored DODAs sequentially (Vercel free tier ~10s limit).
+ * Re-checks up to 5 monitored DODAs sequentially.
  */
 export async function processMonitoredDodasBatch(
   supabase: SupabaseClient,

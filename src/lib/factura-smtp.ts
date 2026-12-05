@@ -69,6 +69,14 @@ export async function sendFacturaSmtpEmail(
   const host = process.env.FACTURA_SMTP_HOST?.trim() || "smtp.gmail.com";
   const port = Number(process.env.FACTURA_SMTP_PORT?.trim() || "465");
   const secure = port === 465;
+  const normalizedPass = pass.replace(/\s+/g, "");
+
+  console.info("[factura-smtp] connecting", {
+    host,
+    port,
+    user,
+    passLen: normalizedPass.length,
+  });
 
   const transporter = nodemailer.createTransport({
     host,
@@ -76,8 +84,7 @@ export async function sendFacturaSmtpEmail(
     secure,
     auth: {
       user,
-      // App Passwords de Google a veces vienen con espacios.
-      pass: pass.replace(/\s+/g, ""),
+      pass: normalizedPass,
     },
   });
 

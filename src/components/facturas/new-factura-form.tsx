@@ -16,6 +16,10 @@ import {
   buildFacturaEmailTemplateVars,
   DEFAULT_FACTURA_BODY_TEMPLATE,
 } from "@/lib/factura-email-template-defaults";
+import {
+  FacturaFormPendingOverlay,
+  FacturaSubmitButton,
+} from "@/components/facturas/factura-form-pending";
 import { saveFactura } from "../../../app/dashboard/facturas/actions";
 
 type NewFacturaFormProps = {
@@ -125,6 +129,9 @@ export function NewFacturaForm({
   const submitLabel = sendEmail
     ? "Guardar y enviar por email"
     : "Guardar factura";
+  const pendingLabel = sendEmail
+    ? "Enviando correo…"
+    : "Guardando factura…";
 
   const recipientPreview = useMemo(() => {
     if (!sendEmail) return "";
@@ -206,6 +213,7 @@ export function NewFacturaForm({
       </header>
 
       <form action={saveFactura} className="flex flex-col gap-5 pb-28 sm:pb-0">
+        <FacturaFormPendingOverlay message={pendingLabel} />
         <input type="hidden" name="enviar_email" value={sendEmail ? "1" : "0"} />
 
         <div className="grid gap-5 lg:grid-cols-2 lg:items-start lg:gap-x-8">
@@ -487,12 +495,11 @@ export function NewFacturaForm({
             >
               Cancelar
             </Link>
-            <button
-              type="submit"
-              className="inline-flex h-12 items-center justify-center rounded-lg bg-[#227DE8] px-4 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-[#1a6ed4] hover:shadow"
-            >
-              {submitLabel}
-            </button>
+            <FacturaSubmitButton
+              idleLabel={submitLabel}
+              pendingLabel={pendingLabel}
+              className="inline-flex h-12 items-center justify-center rounded-lg bg-[#227DE8] px-4 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-[#1a6ed4] hover:shadow disabled:cursor-wait disabled:opacity-80"
+            />
           </div>
         </div>
       </form>

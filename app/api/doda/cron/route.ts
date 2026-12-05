@@ -1,5 +1,5 @@
 /**
- * Automated DODA monitoring cron (external scheduler, Vercel free tier ~10s limit).
+ * Automated DODA monitoring cron (external scheduler).
  *
  * Set up a free cron job at https://cron-job.org to call this URL every 20 seconds:
  *   https://yourdomain.vercel.app/api/doda/cron
@@ -16,7 +16,6 @@ import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
-/** Vercel Hobby plan serverless limit is 10 seconds. */
 export const maxDuration = 10;
 
 export async function GET(req: Request) {

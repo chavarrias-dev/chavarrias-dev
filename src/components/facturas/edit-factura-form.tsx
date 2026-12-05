@@ -2,6 +2,10 @@ import Link from "next/link";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
 import { FacturaArchiveFilesInput } from "@/components/files/factura-archive-files-input";
 import { FacturaCorreosAdicionalesField } from "@/components/facturas/factura-correos-adicionales-field";
+import {
+  FacturaFormPendingOverlay,
+  FacturaSubmitButton,
+} from "@/components/facturas/factura-form-pending";
 import { MxDateInput } from "@/components/forms/mx-date-input";
 import type { ClientOption } from "@/components/clients/types";
 import {
@@ -71,6 +75,7 @@ export function EditFacturaForm({
         action={updateFactura}
         className="space-y-5"
       >
+        <FacturaFormPendingOverlay message="Guardando y enviando…" />
         <input type="hidden" name="factura_id" value={factura.id} />
 
         <div>
@@ -230,27 +235,26 @@ export function EditFacturaForm({
           >
             Cancelar
           </Link>
-          <button
-            type="submit"
-            className="inline-flex h-10 items-center justify-center rounded-lg bg-[#227DE8] px-4 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-[#1a6ed4] hover:shadow"
-          >
-            Guardar cambios
-          </button>
+          <FacturaSubmitButton
+            idleLabel="Guardar cambios"
+            pendingLabel="Guardando…"
+            className="inline-flex h-10 items-center justify-center rounded-lg bg-[#227DE8] px-4 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-[#1a6ed4] hover:shadow disabled:cursor-wait disabled:opacity-80"
+          />
         </div>
       </form>
 
       <form action={resendFacturaEmail} className="mt-6 border-t border-slate-200 pt-6">
+        <FacturaFormPendingOverlay message="Enviando correo…" />
         <input type="hidden" name="factura_id" value={factura.id} />
         <p className="mb-3 text-sm text-slate-600">
           Reenvía el correo con la factura actual al cliente y a los correos
           adicionales guardados.
         </p>
-        <button
-          type="submit"
-          className="inline-flex h-10 items-center justify-center rounded-lg border border-[#227DE8] bg-white px-4 text-sm font-medium text-[#227DE8] shadow-sm transition-all duration-200 hover:bg-[#227DE8]/5"
-        >
-          Reenviar correo
-        </button>
+        <FacturaSubmitButton
+          idleLabel="Reenviar correo"
+          pendingLabel="Enviando correo…"
+          className="inline-flex h-10 items-center justify-center rounded-lg border border-[#227DE8] bg-white px-4 text-sm font-medium text-[#227DE8] shadow-sm transition-all duration-200 hover:bg-[#227DE8]/5 disabled:cursor-wait disabled:opacity-80"
+        />
       </form>
     </div>
   );
