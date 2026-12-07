@@ -3,9 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { CRM_DOCUMENTS_BUCKET } from "@/lib/supabase-storage";
+import {
+  formatStorageLimitLabel,
+  formatStorageMb,
+  getStorageLimitMb,
+} from "@/lib/storage-quota";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-const LIMIT_MB = 1024;
 const ACCENT = "#227DE8";
 const AVAILABLE = "#e5e7eb";
 const WARNING_PCT = 80;
@@ -59,6 +63,8 @@ async function sumBytesUnderPrefix(
 }
 
 export function StorageChart() {
+  const limitMb = getStorageLimitMb();
+  const limitLabel = formatStorageLimitLabel(limitMb);
   const [usedBytes, setUsedBytes] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -78,12 +84,10 @@ export function StorageChart() {
       }
 
       try {
-        const [facturas, pedimentos] = await Promise.all([
-          sumBytesUnderPrefix(supabase, "facturas"),
-          sumBytesUnderPrefix(supabase, "pedimentos"),
-        ]);
+        // Todo el bucket crm-documents (facturas, pedimentos, dodas, documentos, etc.).
+        const total = await sumBytesUnderPrefix(supabase, "");
         if (!cancelled) {
-          setUsedBytes(facturas + pedimentos);
+          setUsedBytes(total);
           setLoadError(null);
         }
       } catch (e) {
@@ -102,27 +106,27 @@ export function StorageChart() {
 
   const usedMb = usedBytes != null ? bytesToMb(usedBytes) : null;
   const pct =
-    usedMb != null ? Math.round((usedMb / LIMIT_MB) * 1000) / 10 : null;
+    usedMb != null ? Math.round((usedMb / limitMb) * 1000) / 10 : null;
   const availableMb =
-    usedMb != null ? Math.max(0, LIMIT_MB - usedMb) : null;
+    usedMb != null ? Math.max(0, limitMb - usedMb) : null;
   const showWarning = pct != null && pct >= WARNING_PCT;
 
   const chartData = useMemo(() => {
     if (usedMb == null) return [];
-    const usedCap = Math.min(usedMb, LIMIT_MB);
-    const freeCap = Math.max(0, LIMIT_MB - usedMb);
+    const usedCap = Math.min(usedMb, limitMb);
+    const freeCap = Math.max(0, limitMb - usedMb);
 
     if (usedCap <= 0) {
-      return [{ name: "Disponible", value: LIMIT_MB, fill: AVAILABLE }];
+      return [{ name: "Disponible", value: limitMb, fill: AVAILABLE }];
     }
     if (freeCap <= 0) {
-      return [{ name: "En uso", value: LIMIT_MB, fill: ACCENT }];
+      return [{ name: "En uso", value: limitMb, fill: ACCENT }];
     }
     return [
       { name: "En uso", value: usedCap, fill: ACCENT },
       { name: "Disponible", value: freeCap, fill: AVAILABLE },
     ];
-  }, [usedMb]);
+  }, [usedMb, limitMb]);
 
   if (usedMb == null) {
     return (
@@ -149,8 +153,8 @@ export function StorageChart() {
           className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] leading-snug text-amber-900"
           role="status"
         >
-          Has superado el {WARNING_PCT}% del límite de almacenamiento (1&nbsp;GB).
-          Considera liberar espacio o actualizar tu plan.
+          Has superado el {WARNING_PCT}% del límite de almacenamiento (
+          {limitLabel}). Considera liberar espacio.
         </p>
       ) : null}
 
@@ -184,7 +188,10 @@ export function StorageChart() {
                 ))}
               </Pie>
               <Tooltip
-                formatter={(value) => [`${Number(value).toFixed(1)} MB`, ""]}
+                formatter={(value) => [
+                  formatStorageMb(Number(value)),
+                  "",
+                ]}
                 contentStyle={{
                   borderRadius: "10px",
                   border: "1px solid #e2e8f0",
@@ -202,18 +209,18 @@ export function StorageChart() {
           </p>
           <p className="text-xs text-slate-600">
             <span className="font-medium text-[#227DE8]">
-              {usedMb.toFixed(2)} MB
+              {formatStorageMb(usedMb)}
             </span>{" "}
             usados
           </p>
           <p className="text-xs text-slate-600">
             <span className="font-medium text-slate-700">
-              {availableMb != null ? availableMb.toFixed(2) : "—"} MB
+              {availableMb != null ? formatStorageMb(availableMb) : "—"}
             </span>{" "}
-            disponibles de {LIMIT_MB} MB
+            disponibles de {limitLabel}
           </p>
           <p className="text-[11px] leading-snug text-slate-500">
-            {usedMb.toFixed(2)} MB / {LIMIT_MB} MB totales
+            {formatStorageMb(usedMb)} / {limitLabel} totales
           </p>
         </div>
       </div>
