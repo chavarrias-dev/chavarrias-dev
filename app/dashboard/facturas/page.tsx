@@ -1,9 +1,7 @@
 import Link from "next/link";
-import { Pencil } from "lucide-react";
 import { MxDateInput } from "@/components/forms/mx-date-input";
-import { ArchiveFileLink } from "@/components/files/archive-file-link";
-import { DeleteFacturaForm } from "@/components/facturas/delete-factura-form";
 import { FacturasClientEstadoDeCuentaLink } from "@/components/facturas/facturas-client-estado-de-cuenta-link";
+import { FacturasListTable } from "@/components/facturas/facturas-list-table";
 import { fetchClientByIdWithSpreadsheetFallback } from "@/lib/client-google-spreadsheet-db";
 import { normalizeFormDateToIso } from "@/lib/mx-date";
 import { getUserRole } from "@/lib/supabase/profile-role";
@@ -11,7 +9,6 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   DASHBOARD_PAGE_MAIN_CLASS,
   DASHBOARD_PAGE_TITLE_CLASS,
-  DASHBOARD_TABLE_SCROLL_CLASS,
 } from "@/lib/dashboard-layout";
 
 type FacturaRow = {
@@ -33,66 +30,6 @@ type ClientOption = {
 
 const fieldClass =
   "w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-[15px] text-slate-900 shadow-none outline-none transition-all duration-200 placeholder:text-slate-400 focus:border-[#227DE8] focus:ring-2 focus:ring-[#227DE8]/20";
-
-function facturaMonthKey(fecha: string | null | undefined): string {
-  if (!fecha) return "sin-fecha";
-  const d = fecha.slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(0, 7) : "sin-fecha";
-}
-
-function formatFacturaMonthHeading(monthKey: string): string {
-  if (monthKey === "sin-fecha") return "Sin fecha";
-  const [year, month] = monthKey.split("-").map(Number);
-  if (!year || !month) return monthKey;
-  const label = new Date(year, month - 1, 1).toLocaleDateString("es-MX", {
-    month: "long",
-    year: "numeric",
-  });
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
-function groupFacturasByMonth(
-  rows: FacturaRow[],
-): { monthKey: string; items: FacturaRow[] }[] {
-  const map = new Map<string, FacturaRow[]>();
-  for (const row of rows) {
-    const key = facturaMonthKey(row.fecha);
-    const list = map.get(key);
-    if (list) {
-      list.push(row);
-    } else {
-      map.set(key, [row]);
-    }
-  }
-
-  return [...map.entries()]
-    .sort(([a], [b]) => {
-      if (a === "sin-fecha") return 1;
-      if (b === "sin-fecha") return -1;
-      return a.localeCompare(b);
-    })
-    .map(([monthKey, items]) => ({ monthKey, items }));
-}
-
-function FacturaArchivoLink({ href }: { href: string }) {
-  const path = href.split("?")[0]?.split("#")[0] ?? href;
-  const isZip = path.toLowerCase().endsWith(".zip");
-  if (!isZip && !path.toLowerCase().endsWith(".pdf")) {
-    return <ArchiveFileLink href={href} />;
-  }
-
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1.5 font-medium text-[#227DE8] underline-offset-2 hover:underline"
-    >
-      <span aria-hidden>{isZip ? "🗜️" : "📄"}</span>
-      {isZip ? "Ver ZIP" : "Ver PDF"}
-    </a>
-  );
-}
 
 type PageProps = {
   searchParams: Promise<{
@@ -166,8 +103,8 @@ export default async function FacturasListPage({ searchParams }: PageProps) {
     facturas = [];
   } else {
     const result = await query
-      .order("fecha", { ascending: true })
-      .order("numero_factura", { ascending: true });
+      .order("fecha", { ascending: false })
+      .order("numero_factura", { ascending: false });
     facturas = result.data as FacturaRow[] | null;
     error = result.error;
   }
@@ -182,7 +119,7 @@ export default async function FacturasListPage({ searchParams }: PageProps) {
     clientsList = clientsList.filter((c) => c.id === clienteIdForCliente);
   }
 
-  const clientMap = new Map(
+  const clientNames = Object.fromEntries(
     clientsList.map((c) => [c.id, c.full_name]),
   );
 
@@ -216,8 +153,6 @@ export default async function FacturasListPage({ searchParams }: PageProps) {
   }
 
   const rows = (facturas ?? []) as FacturaRow[];
-  const rowGroups = groupFacturasByMonth(rows);
-  const colSpan = isStaff ? 7 : 6;
 
   return (
     <main className={DASHBOARD_PAGE_MAIN_CLASS}>
@@ -250,54 +185,56 @@ export default async function FacturasListPage({ searchParams }: PageProps) {
       ) : null}
 
       <section className="mb-6 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
-        <h2 className="mb-4 text-sm font-medium text-slate-700">Filtros</h2>
-        <form method="GET" action="/dashboard/facturas" className="space-y-4">
-          <div
-            className={`grid grid-cols-1 gap-4 ${isStaff ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-2 lg:grid-cols-3"}`}
-          >
+        <form
+          method="get"
+          className="flex flex-col gap-4 font-poppins"
+        >
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label
                 htmlFor="numero"
-                className="mb-1.5 block text-xs font-medium text-slate-600"
+                className="mb-1.5 block text-sm font-medium text-slate-700"
               >
-                Número de factura
+                Número
               </label>
               <input
                 id="numero"
                 name="numero"
                 type="text"
                 defaultValue={numeroFilter}
-                placeholder="Buscar…"
                 className={fieldClass}
+                placeholder="Buscar número"
               />
             </div>
-            <div className={!isStaff ? "hidden" : undefined}>
-              <label
-                htmlFor="cliente_id"
-                className="mb-1.5 block text-xs font-medium text-slate-600"
-              >
-                Cliente
-              </label>
-              <select
-                id="cliente_id"
-                name="cliente_id"
-                defaultValue={clienteFilter}
-                className={fieldClass}
-              >
-                <option value="">Todos los clientes</option>
-                {clientsList.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.full_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {isStaff ? (
+              <div>
+                <label
+                  htmlFor="cliente_id"
+                  className="mb-1.5 block text-sm font-medium text-slate-700"
+                >
+                  Cliente
+                </label>
+                <select
+                  id="cliente_id"
+                  name="cliente_id"
+                  defaultValue={clienteFilter}
+                  className={fieldClass}
+                >
+                  <option value="">Todos</option>
+                  {clientsList.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
             <div>
               <label
                 htmlFor="fecha_desde"
-                className="mb-1.5 block text-xs font-medium text-slate-600"
+                className="mb-1.5 block text-sm font-medium text-slate-700"
               >
-                Fecha desde
+                Desde
               </label>
               <MxDateInput
                 id="fecha_desde"
@@ -310,9 +247,9 @@ export default async function FacturasListPage({ searchParams }: PageProps) {
             <div>
               <label
                 htmlFor="fecha_hasta"
-                className="mb-1.5 block text-xs font-medium text-slate-600"
+                className="mb-1.5 block text-sm font-medium text-slate-700"
               >
-                Fecha hasta
+                Hasta
               </label>
               <MxDateInput
                 id="fecha_hasta"
@@ -356,141 +293,13 @@ export default async function FacturasListPage({ searchParams }: PageProps) {
         </p>
       ) : null}
 
-      <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-        <div className={DASHBOARD_TABLE_SCROLL_CLASS}>
-          <table className="w-full min-w-[720px] text-left text-sm sm:min-w-[880px]">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80">
-                <th className="px-4 py-3 font-medium text-slate-700">Número</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Fecha</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Cliente</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Monto</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Archivo</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Alta</th>
-                {isStaff ? (
-                  <th className="px-4 py-3 font-medium text-slate-700"> </th>
-                ) : null}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={isStaff ? 7 : 6}
-                    className="px-4 py-10 text-center text-sm text-slate-500"
-                  >
-                    {hasFilters ? (
-                      <>
-                        No hay resultados con estos filtros.{" "}
-                        <Link
-                          href="/dashboard/facturas"
-                          className="font-medium text-[#227DE8] underline-offset-2 hover:underline"
-                        >
-                          Limpiar filtros
-                        </Link>
-                      </>
-                    ) : (
-                      <>
-                        {!isStaff && !clienteIdForCliente ? (
-                          "Tu cuenta no está vinculada a un cliente en el sistema."
-                        ) : (
-                          <>
-                            Aún no hay facturas.{" "}
-                            {isStaff ? (
-                              <Link
-                                href="/dashboard/facturas/new"
-                                className="font-medium text-[#227DE8] underline-offset-2 hover:underline"
-                              >
-                                Registrar la primera
-                              </Link>
-                            ) : null}
-                          </>
-                        )}
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                rowGroups.flatMap(({ monthKey, items }) => [
-                  <tr
-                    key={`month-${monthKey}`}
-                    className="border-b border-slate-200 bg-slate-50/90"
-                  >
-                    <td
-                      colSpan={colSpan}
-                      className="px-4 py-2.5 text-xs font-semibold tracking-wide text-slate-600"
-                    >
-                      {formatFacturaMonthHeading(monthKey)}
-                    </td>
-                  </tr>,
-                  ...items.map((f) => (
-                    <tr
-                      key={f.id}
-                      className="border-b border-slate-100 transition-colors duration-200 last:border-0 hover:bg-slate-50/60"
-                    >
-                      <td className="px-4 py-3 font-medium text-slate-900">
-                        {f.numero_factura}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {f.fecha
-                          ? new Date(f.fecha + "T12:00:00").toLocaleDateString(
-                              "es-MX",
-                              {
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                              },
-                            )
-                          : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-slate-700">
-                        {clientMap.get(f.cliente_id) ?? "—"}
-                      </td>
-                      <td className="px-4 py-3 text-slate-800">
-                        {Number(f.monto).toLocaleString("es-MX", {
-                          style: "currency",
-                          currency: "MXN",
-                        })}
-                      </td>
-                      <td className="px-4 py-3">
-                        {f.archivo_url ? (
-                          <FacturaArchivoLink href={f.archivo_url} />
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-slate-500">
-                        {f.created_at
-                          ? new Date(f.created_at).toLocaleDateString("es-MX", {
-                              day: "2-digit",
-                              month: "short",
-                              year: "numeric",
-                            })
-                          : "—"}
-                      </td>
-                      {isStaff ? (
-                        <td className="px-3 py-2.5 sm:px-4 sm:py-3">
-                          <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-                            <Link
-                              href={`/dashboard/facturas/${f.id}/edit`}
-                              aria-label="Editar"
-                              className="inline-flex size-8 items-center justify-center rounded-md border border-[#227DE8]/30 text-[#227DE8] transition-colors duration-200 hover:bg-[#227DE8]/5 sm:size-auto sm:border-0 sm:bg-transparent sm:font-medium sm:underline-offset-2 sm:hover:underline"
-                            >
-                              <Pencil className="size-3.5 sm:hidden" aria-hidden />
-                              <span className="hidden sm:inline">Editar</span>
-                            </Link>
-                            <DeleteFacturaForm facturaId={f.id} compact />
-                          </div>
-                        </td>
-                      ) : null}
-                    </tr>
-                  )),
-                ])
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <FacturasListTable
+        rows={rows}
+        clientNames={clientNames}
+        isStaff={isStaff}
+        hasFilters={hasFilters}
+        showUnlinkedEmpty={!isStaff && !clienteIdForCliente}
+      />
     </main>
   );
 }
