@@ -81,15 +81,14 @@ export function readPreuploadedArchiveUrl(formData: FormData): string | null {
 export function acceptedPreuploadedUrl(
   formData: FormData,
   prefix: string,
+  allowedExtensions: readonly string[] = [".pdf", ".zip"],
 ): { ok: true; url: string | null } | { ok: false; error: string } {
   const url = readPreuploadedArchiveUrl(formData);
   if (!url) return { ok: true, url: null };
   const objectPath = storageObjectPathFromPublicUrl(url);
-  if (
-    !objectPath ||
-    !objectPath.startsWith(prefix) ||
-    (!objectPath.endsWith(".pdf") && !objectPath.endsWith(".zip"))
-  ) {
+  const lower = objectPath?.toLowerCase() ?? "";
+  const extensionOk = allowedExtensions.some((ext) => lower.endsWith(ext));
+  if (!objectPath || !objectPath.startsWith(prefix) || !extensionOk) {
     return { ok: false, error: "El archivo subido no es válido" };
   }
   return { ok: true, url };

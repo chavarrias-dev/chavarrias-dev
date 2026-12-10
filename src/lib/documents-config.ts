@@ -29,11 +29,13 @@ export function isDocumentType(value: string): value is DocumentType {
   return (DOCUMENT_TYPES as readonly string[]).includes(value);
 }
 
-/** Storage path: documentos/{clientId}/{documentType}.pdf or .zip */
+export type DocumentStorageExtension = "pdf" | "zip" | "docx" | "xlsx";
+
+/** Storage path: documentos/{clientId}/{documentType}.{ext} */
 export function documentStoragePath(
   clientId: string,
   documentType: string,
-  extension: "pdf" | "zip" = "pdf",
+  extension: DocumentStorageExtension = "pdf",
 ): string {
   return `documentos/${clientId}/${documentType}.${extension}`;
 }

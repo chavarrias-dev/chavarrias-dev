@@ -7,20 +7,26 @@ import { DocumentStatusBadge } from "@/components/documents/document-status-badg
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
 import {
   documentAcceptsPhotoUpload,
-  expedientePhotoAcceptAttr,
+  expedienteFileAcceptAttr,
   expedienteUploadButtonLabel,
   prepareExpedienteUploadFile,
 } from "@/lib/expediente-upload";
-import { uploadArchiveFromBrowser } from "@/lib/upload-archive-client";
+import { uploadExpedienteFileFromBrowser } from "@/lib/upload-archive-client";
 import {
   ConfigureDocumentModal,
   type ConfigureModalDocument,
 } from "@/components/documents/configure-document-modal";
 import {
+  clearTemplateOpenedAfterUpload,
+  ExpedienteTemplateSteps,
+  TemplateReminderBanner,
+} from "@/components/documents/expediente-template-steps";
+import {
   documentStoragePath,
   type DocumentStatus,
   type DocumentType,
 } from "@/lib/documents-config";
+import { documentHasExpedienteTemplate } from "@/lib/expediente-templates";
 import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
 import {
   quickUploadClientDocument,
@@ -187,7 +193,7 @@ export function ClientDocumentsSection({
     if (input) {
       const isPhotos = documentAcceptsPhotoUpload(documentType);
       input.multiple = isPhotos;
-      input.accept = isPhotos ? expedientePhotoAcceptAttr() : ".pdf,.zip,application/pdf,application/zip";
+      input.accept = expedienteFileAcceptAttr(documentType);
       input.click();
     }
   };
@@ -215,9 +221,10 @@ export function ClientDocumentsSection({
         return;
       }
 
-      const uploaded = await uploadArchiveFromBrowser(
+      const uploaded = await uploadExpedienteFileFromBrowser(
         prepared.file,
         documentStoragePath(clientId, documentType, prepared.kind),
+        prepared.kind,
       );
       if (!uploaded.ok) {
         setUploadingType(null);
@@ -240,6 +247,7 @@ export function ClientDocumentsSection({
           documents.find((row) => row.documentType === documentType)
             ?.displayName ||
           documentType;
+        clearTemplateOpenedAfterUpload(clientId, documentType);
         const isPhotos = documentAcceptsPhotoUpload(documentType);
         setSuccessMessage(
           isPhotos
@@ -311,6 +319,18 @@ export function ClientDocumentsSection({
         >
           {errorMessage}
         </div>
+      ) : null}
+
+      {!isStaff && allowClientUpload ? (
+        <TemplateReminderBanner
+          clientId={clientId}
+          items={documents.map((row) => ({
+            documentType: row.documentType,
+            displayName: resolveDisplayName(row),
+            status: row.status,
+            archivoUrl: row.archivoUrl,
+          }))}
+        />
       ) : null}
 
       <div className={sectionShell}>
@@ -396,18 +416,36 @@ export function ClientDocumentsSection({
                           </div>
                         </div>
                       ) : (
-                        <div className="flex items-start gap-2">
-                          <span>{displayName}</span>
-                          {isAdmin ? (
-                            <button
-                              type="button"
-                              onClick={() => startRename(row)}
-                              className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-[#227DE8]"
-                              aria-label={`Editar nombre de ${displayName}`}
-                              title="Editar nombre visible"
-                            >
-                              <Pencil className="size-3.5" aria-hidden />
-                            </button>
+                        <div>
+                          <div className="flex items-start gap-2">
+                            <span>{displayName}</span>
+                            {isAdmin ? (
+                              <button
+                                type="button"
+                                onClick={() => startRename(row)}
+                                className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-[#227DE8]"
+                                aria-label={`Editar nombre de ${displayName}`}
+                                title="Editar nombre visible"
+                              >
+                                <Pencil className="size-3.5" aria-hidden />
+                              </button>
+                            ) : null}
+                          </div>
+                          {!isStaff &&
+                          allowClientUpload &&
+                          documentHasExpedienteTemplate(row.documentType) ? (
+                            <ExpedienteTemplateSteps
+                              clientId={clientId}
+                              documentType={row.documentType}
+                              displayName={displayName}
+                              isPendingUpload={
+                                row.status === "pendiente" && !row.archivoUrl
+                              }
+                              uploading={isUploading}
+                              onUploadClick={() =>
+                                handleSubirClick(row.documentType)
+                              }
+                            />
                           ) : null}
                         </div>
                       )}

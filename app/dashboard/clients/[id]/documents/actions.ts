@@ -3,11 +3,12 @@
 import { redirect } from "next/navigation";
 import { normalizeFormDateToIso } from "@/lib/mx-date";
 import { logActivity } from "@/lib/activity-log";
+import { acceptedPreuploadedUrl } from "@/lib/archive-file";
 import {
-  acceptedPreuploadedUrl,
-  contentTypeForArchive,
-} from "@/lib/archive-file";
-import { prepareExpedienteUploadFile } from "@/lib/expediente-upload";
+  contentTypeForExpedienteKind,
+  expedienteSiblingExtensions,
+  prepareExpedienteUploadFile,
+} from "@/lib/expediente-upload";
 import {
   calculateDocumentStatus,
   recalculateDocumentStatuses,
@@ -199,15 +200,10 @@ async function uploadClientArchive(
   const uploadFile = prepared.file;
 
   const path = documentStoragePath(clientId, documentType, kind);
-  const previousPath = documentStoragePath(
-    clientId,
-    documentType,
-    kind === "pdf" ? "zip" : "pdf",
-  );
   const { error: upErr } = await supabase.storage
     .from(CRM_DOCUMENTS_BUCKET)
     .upload(path, uploadFile, {
-      contentType: contentTypeForArchive(kind),
+      contentType: contentTypeForExpedienteKind(kind),
       upsert: true,
     });
 
@@ -215,7 +211,12 @@ async function uploadClientArchive(
     return { ok: false, error: `Error al subir el archivo: ${upErr.message}` };
   }
 
-  await supabase.storage.from(CRM_DOCUMENTS_BUCKET).remove([previousPath]);
+  const siblings = expedienteSiblingExtensions(kind).map((ext) =>
+    documentStoragePath(clientId, documentType, ext),
+  );
+  if (siblings.length > 0) {
+    await supabase.storage.from(CRM_DOCUMENTS_BUCKET).remove(siblings);
+  }
 
   const { data: pub } = supabase.storage
     .from(CRM_DOCUMENTS_BUCKET)
@@ -223,6 +224,13 @@ async function uploadClientArchive(
 
   return { ok: true, url: pub.publicUrl };
 }
+
+const EXPEDIENTE_PREUPLOAD_EXTENSIONS = [
+  ".pdf",
+  ".zip",
+  ".docx",
+  ".xlsx",
+] as const;
 
 async function resolveClientArchive(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
@@ -233,15 +241,24 @@ async function resolveClientArchive(
   const preuploaded = acceptedPreuploadedUrl(
     formData,
     `documentos/${clientId}/`,
+    EXPEDIENTE_PREUPLOAD_EXTENSIONS,
   );
   if (!preuploaded.ok) return preuploaded;
   if (preuploaded.url) {
     const path = storageObjectPathFromPublicUrl(preuploaded.url);
     if (path) {
-      const sibling = path.endsWith(".zip")
-        ? `${path.slice(0, -4)}.pdf`
-        : `${path.slice(0, -4)}.zip`;
-      await supabase.storage.from(CRM_DOCUMENTS_BUCKET).remove([sibling]);
+      const keepExt = ([".pdf", ".zip", ".docx", ".xlsx"] as const).find((ext) =>
+        path.toLowerCase().endsWith(ext),
+      );
+      if (keepExt) {
+        const keepKind = keepExt.slice(1) as "pdf" | "zip" | "docx" | "xlsx";
+        const siblings = expedienteSiblingExtensions(keepKind).map((ext) =>
+          documentStoragePath(clientId, documentType, ext),
+        );
+        if (siblings.length > 0) {
+          await supabase.storage.from(CRM_DOCUMENTS_BUCKET).remove(siblings);
+        }
+      }
     }
     return { ok: true, url: preuploaded.url };
   }
@@ -280,10 +297,14 @@ export async function quickUploadClientDocument(
   const preuploaded = acceptedPreuploadedUrl(
     formData,
     `documentos/${clientId}/`,
+    EXPEDIENTE_PREUPLOAD_EXTENSIONS,
   );
   if (!preuploaded.ok) return preuploaded;
   if (!preuploaded.url && (!(file instanceof File) || file.size === 0)) {
-    return { ok: false, error: "Debes seleccionar un archivo PDF o ZIP" };
+    return {
+      ok: false,
+      error: "Debes seleccionar el archivo a subir al expediente",
+    };
   }
 
   const { data: clientRow } = await supabase

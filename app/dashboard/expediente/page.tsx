@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DocumentStatusBadge } from "@/components/documents/document-status-badge";
 import { ExpedientePdfUpload } from "@/components/documents/expediente-pdf-upload";
+import { TemplateReminderBanner } from "@/components/documents/expediente-template-steps";
 import {
   DOCUMENT_TYPES,
   type DocumentStatus,
@@ -225,6 +226,16 @@ export default async function ExpedientePage() {
         </div>
       </div>
 
+      <TemplateReminderBanner
+        clientId={client.id}
+        items={documents.map((doc) => ({
+          documentType: doc.documentType,
+          displayName: doc.displayName,
+          status: doc.status,
+          archivoUrl: doc.archivoUrl,
+        }))}
+      />
+
       <div className={sectionShell}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
@@ -262,6 +273,7 @@ export default async function ExpedientePage() {
                       clientId={client.id}
                       documentId={doc.documentId}
                       documentType={doc.documentType}
+                      displayName={doc.displayName}
                       initialArchivoUrl={doc.archivoUrl}
                       fechaVencimiento={doc.fechaVencimiento}
                       sinVencimiento={doc.sinVencimiento}

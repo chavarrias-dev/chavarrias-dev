@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
   documentAcceptsPhotoUpload,
-  expedientePhotoAcceptAttr,
+  expedienteFileAcceptAttr,
   expedienteUploadHint,
   prepareExpedienteUploadFile,
 } from "@/lib/expediente-upload";
 import { documentStoragePath } from "@/lib/documents-config";
-import { uploadArchiveFromBrowser } from "@/lib/upload-archive-client";
+import { uploadExpedienteFileFromBrowser } from "@/lib/upload-archive-client";
 
 const inputClass =
   "block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#227DE8]/10 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-[#227DE8]";
@@ -87,9 +87,10 @@ export function DocumentFileInput({
     setUploading(true);
     setFileName(prepared.file.name);
     try {
-      const result = await uploadArchiveFromBrowser(
+      const result = await uploadExpedienteFileFromBrowser(
         prepared.file,
         documentStoragePath(clientId, documentType, prepared.kind),
+        prepared.kind,
       );
       if (!result.ok) {
         setError(result.error);
@@ -109,11 +110,7 @@ export function DocumentFileInput({
         id={id}
         type="file"
         multiple={documentAcceptsPhotoUpload(documentType)}
-        accept={
-          documentAcceptsPhotoUpload(documentType)
-            ? expedientePhotoAcceptAttr()
-            : ".pdf,.zip,application/pdf,application/zip"
-        }
+        accept={expedienteFileAcceptAttr(documentType)}
         className={inputClass}
         onChange={(event) => {
           void onChange(event.target.files);

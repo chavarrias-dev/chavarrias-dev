@@ -10,6 +10,10 @@ import {
   verifyFacturaArchiveFileMagic,
 } from "@/lib/factura-archive";
 import {
+  contentTypeForExpedienteKind,
+  type ExpedienteUploadKind,
+} from "@/lib/expediente-upload";
+import {
   contentTypeForPedimentoArchive,
   validatePedimentoArchiveFile,
   verifyPedimentoArchiveFileMagic,
@@ -104,6 +108,35 @@ export async function uploadArchiveFromBrowser(
       file,
       objectPath,
       contentTypeForArchive(kind),
+      onProgress,
+    );
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Error al subir el archivo";
+    return { ok: false, error: message };
+  }
+
+  const supabase = createSupabaseBrowserClient();
+  const { data } = supabase.storage
+    .from(CRM_DOCUMENTS_BUCKET)
+    .getPublicUrl(objectPath);
+
+  return { ok: true, url: data.publicUrl };
+}
+
+/** Expediente: PDF/ZIP or office templates (DOCX/XLSX) already validated by prepareExpedienteUploadFile. */
+export async function uploadExpedienteFileFromBrowser(
+  file: File,
+  objectPath: string,
+  kind: ExpedienteUploadKind,
+  onProgress?: UploadProgressCallback,
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  try {
+    onProgress?.(0);
+    await uploadFileWithProgress(
+      file,
+      objectPath,
+      contentTypeForExpedienteKind(kind),
       onProgress,
     );
   } catch (error) {

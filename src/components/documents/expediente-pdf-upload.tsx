@@ -4,20 +4,26 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
 import {
+  clearTemplateOpenedAfterUpload,
+  ExpedienteTemplateSteps,
+} from "@/components/documents/expediente-template-steps";
+import {
   documentAcceptsPhotoUpload,
-  expedientePhotoAcceptAttr,
+  expedienteFileAcceptAttr,
   expedienteUploadButtonLabel,
   expedienteUploadHint,
   prepareExpedienteUploadFile,
 } from "@/lib/expediente-upload";
+import { documentHasExpedienteTemplate } from "@/lib/expediente-templates";
 import { documentStoragePath, type DocumentType } from "@/lib/documents-config";
-import { uploadArchiveFromBrowser } from "@/lib/upload-archive-client";
+import { uploadExpedienteFileFromBrowser } from "@/lib/upload-archive-client";
 import { quickUploadClientDocument } from "../../../app/dashboard/clients/[id]/documents/actions";
 
 type ExpedientePdfUploadProps = {
   clientId: string;
   documentId: string | null;
   documentType: DocumentType;
+  displayName?: string;
   initialArchivoUrl: string | null;
   fechaVencimiento: string | null;
   sinVencimiento: boolean;
@@ -27,6 +33,7 @@ type ExpedientePdfUploadProps = {
 export function ExpedientePdfUpload({
   clientId,
   documentType,
+  displayName,
   initialArchivoUrl,
 }: ExpedientePdfUploadProps) {
   const router = useRouter();
@@ -35,6 +42,8 @@ export function ExpedientePdfUpload({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isPhotos = documentAcceptsPhotoUpload(documentType);
+  const hasTemplate = documentHasExpedienteTemplate(documentType);
+  const visibleName = displayName?.trim() || documentType;
 
   if (archivoUrl) {
     return <ArchiveFileLink href={archivoUrl} photos={isPhotos} />;
@@ -60,7 +69,11 @@ export function ExpedientePdfUpload({
 
     try {
       const path = documentStoragePath(clientId, documentType, prepared.kind);
-      const uploaded = await uploadArchiveFromBrowser(prepared.file, path);
+      const uploaded = await uploadExpedienteFileFromBrowser(
+        prepared.file,
+        path,
+        prepared.kind,
+      );
       if (!uploaded.ok) {
         setError(uploaded.error);
         return;
@@ -77,12 +90,15 @@ export function ExpedientePdfUpload({
         return;
       }
 
+      clearTemplateOpenedAfterUpload(clientId, documentType);
       setArchivoUrl(uploaded.url);
       router.refresh();
     } finally {
       setLoading(false);
     }
   };
+
+  const openPicker = () => inputRef.current?.click();
 
   return (
     <div className="flex flex-col gap-1">
@@ -91,26 +107,35 @@ export function ExpedientePdfUpload({
         type="file"
         className="hidden"
         multiple={isPhotos}
-        accept={
-          isPhotos
-            ? expedientePhotoAcceptAttr()
-            : ".pdf,.zip,application/pdf,application/zip"
-        }
+        accept={expedienteFileAcceptAttr(documentType)}
         onChange={handleFileChange}
       />
-      <button
-        type="button"
-        disabled={loading}
-        onClick={() => inputRef.current?.click()}
-        className="inline-flex h-8 items-center justify-center rounded-lg border border-[#227DE8] bg-white px-2.5 text-xs font-medium text-[#227DE8] transition-all duration-200 hover:bg-[#227DE8]/5 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {expedienteUploadButtonLabel(documentType, loading)}
-      </button>
-      {!error ? (
-        <span className="text-[10px] leading-snug text-slate-500">
-          {expedienteUploadHint(documentType)}
-        </span>
-      ) : null}
+      {hasTemplate ? (
+        <ExpedienteTemplateSteps
+          clientId={clientId}
+          documentType={documentType}
+          displayName={visibleName}
+          isPendingUpload
+          uploading={loading}
+          onUploadClick={openPicker}
+        />
+      ) : (
+        <>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={openPicker}
+            className="inline-flex h-8 items-center justify-center rounded-lg border border-[#227DE8] bg-white px-2.5 text-xs font-medium text-[#227DE8] transition-all duration-200 hover:bg-[#227DE8]/5 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {expedienteUploadButtonLabel(documentType, loading)}
+          </button>
+          {!error ? (
+            <span className="text-[10px] leading-snug text-slate-500">
+              {expedienteUploadHint(documentType)}
+            </span>
+          ) : null}
+        </>
+      )}
       {error ? (
         <span className="text-[11px] text-red-600" role="alert">
           {error}

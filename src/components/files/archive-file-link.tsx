@@ -41,6 +41,20 @@ function linkLabel(
       download: pedimentoArchiveDownloadNameFromUrl(href),
     };
   }
+  if (path.toLowerCase().endsWith(".docx") || path.toLowerCase().endsWith(".doc")) {
+    return {
+      label: current ? "Descargar Word actual" : "Ver Word",
+      emoji: "📝",
+      download: pedimentoArchiveDownloadNameFromUrl(href),
+    };
+  }
+  if (path.toLowerCase().endsWith(".xlsx") || path.toLowerCase().endsWith(".xls")) {
+    return {
+      label: current ? "Descargar Excel actual" : "Ver Excel",
+      emoji: "📊",
+      download: pedimentoArchiveDownloadNameFromUrl(href),
+    };
+  }
   return {
     label: current ? "Ver PDF actual" : "Ver PDF",
     emoji: "📄",
