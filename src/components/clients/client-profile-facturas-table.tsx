@@ -1,7 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
 import { DeleteFacturaForm } from "@/components/facturas/delete-factura-form";
-import { FacturaPaymentStatusBadge } from "@/components/facturas/factura-payment-status-badge";
+import { FacturaPaymentStatusSelect } from "@/components/facturas/factura-payment-status-select";
 import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
 import { formatShortDate } from "@/lib/format-short-date";
 
@@ -18,6 +20,7 @@ type ClientProfileFacturasTableProps = {
   clientId: string;
   facturas: ClientProfileFacturaRow[];
   isStaff: boolean;
+  isAdmin?: boolean;
   embedded?: boolean;
 };
 
@@ -28,6 +31,7 @@ export function ClientProfileFacturasTable({
   clientId,
   facturas,
   isStaff,
+  isAdmin = false,
   embedded = false,
 }: ClientProfileFacturasTableProps) {
   const actionsColSpan = isStaff ? 6 : 5;
@@ -103,7 +107,11 @@ export function ClientProfileFacturasTable({
                       })}
                     </td>
                     <td className="px-4 py-3">
-                      <FacturaPaymentStatusBadge status={f.estado_pago} />
+                      <FacturaPaymentStatusSelect
+                        facturaId={f.id}
+                        status={f.estado_pago}
+                        canEdit={isAdmin}
+                      />
                     </td>
                     <td className="px-4 py-3">
                       {f.archivo_url ? (

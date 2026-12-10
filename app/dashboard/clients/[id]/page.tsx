@@ -407,6 +407,7 @@ export default async function ClientProfilePage({
                 clientId={id}
                 facturas={facturas}
                 isStaff={isStaff}
+                isAdmin={isAdmin}
                 embedded
               />
             ),

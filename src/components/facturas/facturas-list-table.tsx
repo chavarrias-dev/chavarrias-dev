@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDownAZ, ArrowUpAZ, Pencil } from "lucide-react";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
 import { DeleteFacturaForm } from "@/components/facturas/delete-factura-form";
-import { FacturaPaymentStatusBadge } from "@/components/facturas/factura-payment-status-badge";
+import { FacturaPaymentStatusSelect } from "@/components/facturas/factura-payment-status-select";
 import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
 
 export type FacturasListRow = {
@@ -27,6 +27,7 @@ type FacturasListTableProps = {
   rows: FacturasListRow[];
   clientNames: Record<string, string>;
   isStaff: boolean;
+  isAdmin?: boolean;
   hasFilters: boolean;
   showUnlinkedEmpty?: boolean;
 };
@@ -110,6 +111,7 @@ export function FacturasListTable({
   rows,
   clientNames,
   isStaff,
+  isAdmin = false,
   hasFilters,
   showUnlinkedEmpty = false,
 }: FacturasListTableProps) {
@@ -265,7 +267,11 @@ export function FacturasListTable({
                       })}
                     </td>
                     <td className="px-4 py-3">
-                      <FacturaPaymentStatusBadge status={f.estado_pago} />
+                      <FacturaPaymentStatusSelect
+                        facturaId={f.id}
+                        status={f.estado_pago}
+                        canEdit={isAdmin}
+                      />
                     </td>
                     <td className="px-4 py-3">
                       {f.archivo_url ? (

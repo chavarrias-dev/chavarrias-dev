@@ -63,6 +63,7 @@ export default async function FacturasListPage({ searchParams }: PageProps) {
 
   const role = user ? await getUserRole(supabase, user.id) : null;
   const isStaff = role === "admin" || role === "empleado";
+  const isAdmin = role === "admin";
 
   let clienteIdForCliente: string | null = null;
   if (!isStaff && user?.email) {
@@ -298,6 +299,7 @@ export default async function FacturasListPage({ searchParams }: PageProps) {
         rows={rows}
         clientNames={clientNames}
         isStaff={isStaff}
+        isAdmin={isAdmin}
         hasFilters={hasFilters}
         showUnlinkedEmpty={!isStaff && !clienteIdForCliente}
       />

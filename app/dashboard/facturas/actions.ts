@@ -646,3 +646,70 @@ export async function deleteFactura(formData: FormData) {
 
   redirect("/dashboard/facturas");
 }
+
+export type UpdateFacturaPaymentStatusResult =
+  | { ok: true; estadoPago: string }
+  | { ok: false; error: string };
+
+/** Admin-only: change payment status from list tables without opening the factura. */
+export async function updateFacturaPaymentStatus(
+  facturaId: string,
+  estadoPagoRaw: string,
+): Promise<UpdateFacturaPaymentStatusResult> {
+  const id = typeof facturaId === "string" ? facturaId.trim() : "";
+  if (!id) {
+    return { ok: false, error: "Factura inválida" };
+  }
+
+  const estadoPago = normalizeFacturaPaymentStatus(estadoPagoRaw);
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { ok: false, error: "No autenticado" };
+  }
+
+  const role = await getUserRole(supabase, user.id);
+  if (role !== "admin") {
+    return { ok: false, error: "Solo un administrador puede cambiar el estado" };
+  }
+
+  const { data: existing, error: fetchErr } = await supabase
+    .from("facturas")
+    .select("id, numero_factura, estado_pago")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (fetchErr || !existing) {
+    return { ok: false, error: "Factura no encontrada" };
+  }
+
+  const current = (existing as { estado_pago?: string | null }).estado_pago;
+  if (current === estadoPago) {
+    return { ok: true, estadoPago };
+  }
+
+  const { error: updErr } = await supabase
+    .from("facturas")
+    .update({ estado_pago: estadoPago })
+    .eq("id", id);
+
+  if (updErr) {
+    return { ok: false, error: updErr.message };
+  }
+
+  const numero =
+    (existing as { numero_factura?: string }).numero_factura?.trim() || id;
+
+  await logActivity(supabase, {
+    userId: user.id,
+    userEmail: user.email ?? "",
+    action: "cambió estado de pago de factura",
+    entityType: "factura",
+    entityId: id,
+    entityName: `${numero} → ${estadoPago}`,
+  });
+
+  return { ok: true, estadoPago };
+}
