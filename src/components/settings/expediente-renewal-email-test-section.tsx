@@ -62,7 +62,7 @@ export function ExpedienteRenewalEmailTestSection() {
   return (
     <SettingsCard
       title="Aviso de vencimiento de documentos"
-      description="Prueba el correo automático que se envía ~7 días antes de que venzan la Constancia de Situación Fiscal y la Opinión de Obligaciones Fiscales (ciclo de 2 meses)."
+      description="Prueba el correo automático (~7 días antes del vencimiento de Constancia y Opinión). El remitente aparece como javier@chavarrias.com.mx."
     >
       {message ? (
         <SettingsAlert tone={message.tone} message={message.text} />

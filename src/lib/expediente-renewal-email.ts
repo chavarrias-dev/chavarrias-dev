@@ -1,18 +1,17 @@
 import "server-only";
 
 import {
-  getFacturaSmtpFromHeader,
   isFacturaSmtpConfigured,
   sendFacturaSmtpEmail,
 } from "@/lib/factura-smtp";
+import {
+  getExpedienteEmailFromHeader,
+  getExpedienteEmailReplyTo,
+} from "@/lib/expediente-smtp";
 import { resolveDocumentTypeLabel } from "@/lib/document-type-labels";
 import { EXPEDIENTE_RENEWAL_REMINDER_DAYS_BEFORE } from "@/lib/expediente-renewal";
 
 const COMPANY_NAME = "Chavarrias Servicios Aduanales";
-const REPLY_TO =
-  process.env.EXPEDIENTE_EMAIL_REPLY_TO?.trim() ||
-  process.env.FACTURA_EMAIL_REPLY_TO?.trim() ||
-  "facturacion@chavarrias.com.mx";
 
 export type RenewalReminderDoc = {
   documentType: string;
@@ -146,17 +145,20 @@ export async function sendExpedienteRenewalReminderEmail(options: {
     expedienteUrl: options.expedienteUrl,
   });
 
+  const from = getExpedienteEmailFromHeader();
+
   await sendFacturaSmtpEmail({
     to: [options.toEmail],
     subject: built.subject,
     text: built.text,
     html: built.html,
-    replyTo: REPLY_TO,
+    from,
+    replyTo: getExpedienteEmailReplyTo(),
   });
 
   console.info("[expediente-renewal-email] sent", {
     to: options.toEmail,
-    from: getFacturaSmtpFromHeader(),
+    from,
     docs: options.docs.map((d) => d.documentType),
   });
 }

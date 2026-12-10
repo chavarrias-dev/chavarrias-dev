@@ -16,6 +16,8 @@ export type SendFacturaSmtpEmailInput = {
   text: string;
   html: string;
   replyTo?: string;
+  /** Visible From header (e.g. javier@…). Auth still uses FACTURA_SMTP_USER. */
+  from?: string;
   attachments?: FacturaSmtpAttachment[];
 };
 
@@ -88,9 +90,11 @@ export async function sendFacturaSmtpEmail(
     },
   });
 
+  const fromHeader = input.from?.trim() || getFacturaSmtpFromHeader();
+
   try {
     await transporter.sendMail({
-      from: getFacturaSmtpFromHeader(),
+      from: fromHeader,
       to,
       replyTo: input.replyTo,
       subject: input.subject,
