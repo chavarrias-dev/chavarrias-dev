@@ -431,9 +431,7 @@ export function ClientDocumentsSection({
                               </button>
                             ) : null}
                           </div>
-                          {!isStaff &&
-                          allowClientUpload &&
-                          documentHasExpedienteTemplate(row.documentType) ? (
+                          {documentHasExpedienteTemplate(row.documentType) ? (
                             <ExpedienteTemplateSteps
                               clientId={clientId}
                               documentType={row.documentType}
@@ -442,6 +440,7 @@ export function ClientDocumentsSection({
                                 row.status === "pendiente" && !row.archivoUrl
                               }
                               uploading={isUploading}
+                              staffPreview={isStaff}
                               onUploadClick={() =>
                                 handleSubirClick(row.documentType)
                               }

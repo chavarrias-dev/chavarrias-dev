@@ -16,6 +16,8 @@ type ExpedienteTemplateStepsProps = {
   isPendingUpload: boolean;
   onUploadClick: () => void;
   uploading?: boolean;
+  /** Staff preview of the client flow (download + steps). */
+  staffPreview?: boolean;
 };
 
 type TemplateReminderBannerProps = {
@@ -86,19 +88,27 @@ export function ExpedienteTemplateSteps({
   isPendingUpload,
   onUploadClick,
   uploading = false,
+  staffPreview = false,
 }: ExpedienteTemplateStepsProps) {
   const template = getExpedienteTemplate(documentType);
   const [opened, setOpened] = useState(false);
 
   useEffect(() => {
+    if (staffPreview) return;
     setOpened(wasExpedienteTemplateOpened(clientId, documentType));
-  }, [clientId, documentType]);
+  }, [clientId, documentType, staffPreview]);
 
-  if (!template || !isPendingUpload) {
+  if (!template) {
+    return null;
+  }
+
+  // Client: only while pending. Staff: always show so they know the process.
+  if (!staffPreview && !isPendingUpload) {
     return null;
   }
 
   function markOpened() {
+    if (staffPreview) return;
     markExpedienteTemplateOpened(clientId, documentType);
     setOpened(true);
     window.dispatchEvent(new Event("expediente-template-opened"));
@@ -107,8 +117,16 @@ export function ExpedienteTemplateSteps({
   return (
     <div className="mt-2 max-w-md rounded-xl border border-[#227DE8]/20 bg-[#227DE8]/5 px-3 py-2.5">
       <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1a6ed4]">
-        Cómo completar este documento
+        {staffPreview
+          ? "Proceso del cliente (vista previa)"
+          : "Cómo completar este documento"}
       </p>
+      {staffPreview ? (
+        <p className="mt-1 text-[11px] leading-snug text-slate-500">
+          Así lo ve el cliente: descarga la plantilla, la edita y la vuelve a
+          subir aquí.
+        </p>
+      ) : null}
       <ol className="mt-1.5 space-y-1 text-xs text-slate-600">
         {template.steps.map((step, index) => (
           <li key={step} className="flex gap-2">
@@ -118,7 +136,7 @@ export function ExpedienteTemplateSteps({
         ))}
       </ol>
 
-      {opened ? (
+      {!staffPreview && opened ? (
         <p
           className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-900"
           role="status"
@@ -137,16 +155,18 @@ export function ExpedienteTemplateSteps({
           className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#227DE8] bg-white px-2.5 text-xs font-medium text-[#227DE8] transition hover:bg-[#227DE8]/5"
         >
           <Download className="size-3.5" aria-hidden />
-          Descargar plantilla
+          {staffPreview ? "Ver / descargar plantilla" : "Descargar plantilla"}
         </a>
-        <button
-          type="button"
-          onClick={onUploadClick}
-          disabled={uploading}
-          className="inline-flex h-8 items-center justify-center rounded-lg bg-[#227DE8] px-2.5 text-xs font-medium text-white transition hover:bg-[#1a6ed4] disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {uploading ? "Subiendo…" : "Subir documento"}
-        </button>
+        {!staffPreview ? (
+          <button
+            type="button"
+            onClick={onUploadClick}
+            disabled={uploading}
+            className="inline-flex h-8 items-center justify-center rounded-lg bg-[#227DE8] px-2.5 text-xs font-medium text-white transition hover:bg-[#1a6ed4] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {uploading ? "Subiendo…" : "Subir documento"}
+          </button>
+        ) : null}
       </div>
     </div>
   );
