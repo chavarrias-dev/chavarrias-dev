@@ -56,6 +56,7 @@ type FacturaRow = {
   numero_factura: string;
   fecha: string;
   monto: string;
+  estado_pago: string | null;
   archivo_url: string | null;
 };
 
@@ -156,7 +157,7 @@ export default async function ClientProfilePage({
     await Promise.all([
       supabase
         .from("facturas")
-        .select("id, numero_factura, fecha, monto, archivo_url")
+        .select("id, numero_factura, fecha, monto, estado_pago, archivo_url")
         .eq("cliente_id", id)
         .order("created_at", { ascending: false }),
       supabase

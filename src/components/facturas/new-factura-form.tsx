@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import type { ClientOption } from "@/components/clients/types";
 import { FacturaArchiveFilesInput } from "@/components/files/factura-archive-files-input";
 import { FacturaCorreosAdicionalesField } from "@/components/facturas/factura-correos-adicionales-field";
+import { FacturaPaymentStatusField } from "@/components/facturas/factura-payment-status-field";
 import {
   buildFacturaEmailRecipients,
   formatFacturaRecipientsForDisplay,
@@ -29,6 +30,8 @@ type NewFacturaFormProps = {
   defaultClienteId?: string;
   /** Plantilla inicial copiada al campo mensaje del correo. */
   initialEmailBody?: string;
+  /** Solo admin puede asignar estado de pago. */
+  canAssignPaymentStatus?: boolean;
 };
 
 type ExtractApiPayload = {
@@ -104,6 +107,7 @@ export function NewFacturaForm({
   errorMessage,
   defaultClienteId,
   initialEmailBody,
+  canAssignPaymentStatus = false,
 }: NewFacturaFormProps) {
   const clienteDefault =
     defaultClienteId && clients.some((c) => c.id === defaultClienteId)
@@ -280,6 +284,10 @@ export function NewFacturaForm({
               />
             </div>
           </div>
+
+          {canAssignPaymentStatus ? (
+            <FacturaPaymentStatusField className={fieldClass} />
+          ) : null}
 
         </section>
 

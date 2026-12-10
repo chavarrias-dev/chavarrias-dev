@@ -18,6 +18,7 @@ type FacturaRecord = {
   fecha: string;
   monto: string;
   cliente_id: string;
+  estado_pago: string | null;
   archivo_url: string | null;
   notas: string | null;
   correos_adicionales: string | null;
@@ -48,7 +49,7 @@ export default async function EditFacturaPage({ params, searchParams }: PageProp
   const { data: factura, error } = await supabase
     .from("facturas")
     .select(
-      "id, numero_factura, fecha, monto, cliente_id, archivo_url, notas, correos_adicionales",
+      "id, numero_factura, fecha, monto, cliente_id, estado_pago, archivo_url, notas, correos_adicionales",
     )
     .eq("id", id)
     .maybeSingle();
@@ -147,6 +148,7 @@ export default async function EditFacturaPage({ params, searchParams }: PageProp
           numero_factura: f.numero_factura,
           fecha: f.fecha,
           monto: String(f.monto),
+          estado_pago: f.estado_pago,
           notas: emailBodyForForm,
           correos_adicionales: f.correos_adicionales,
           archivo_url: f.archivo_url,
@@ -155,6 +157,7 @@ export default async function EditFacturaPage({ params, searchParams }: PageProp
         errorMessage={errorMessage}
         noticeMessage={noticeMessage}
         noticeError={noticeError}
+        canAssignPaymentStatus={isAdmin}
       />
     </main>
   );

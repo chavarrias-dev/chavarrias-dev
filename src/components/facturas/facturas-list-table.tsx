@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDownAZ, ArrowUpAZ, Pencil } from "lucide-react";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
 import { DeleteFacturaForm } from "@/components/facturas/delete-factura-form";
+import { FacturaPaymentStatusBadge } from "@/components/facturas/factura-payment-status-badge";
 import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
 
 export type FacturasListRow = {
@@ -13,6 +14,7 @@ export type FacturasListRow = {
   fecha: string;
   monto: string;
   cliente_id: string;
+  estado_pago?: string | null;
   archivo_url: string | null;
   created_at: string | null;
 };
@@ -140,7 +142,7 @@ export function FacturasListTable({
     () => groupFacturasByMonth(rows, sortOrder),
     [rows, sortOrder],
   );
-  const colSpan = isStaff ? 7 : 6;
+  const colSpan = isStaff ? 8 : 7;
   const isNewestFirst = sortOrder === "desc";
 
   return (
@@ -178,6 +180,7 @@ export function FacturasListTable({
               <th className="px-4 py-3 font-medium text-slate-700">Fecha</th>
               <th className="px-4 py-3 font-medium text-slate-700">Cliente</th>
               <th className="px-4 py-3 font-medium text-slate-700">Monto</th>
+              <th className="px-4 py-3 font-medium text-slate-700">Estado</th>
               <th className="px-4 py-3 font-medium text-slate-700">Archivo</th>
               <th className="px-4 py-3 font-medium text-slate-700">Alta</th>
               {isStaff ? (
@@ -260,6 +263,9 @@ export function FacturasListTable({
                         style: "currency",
                         currency: "MXN",
                       })}
+                    </td>
+                    <td className="px-4 py-3">
+                      <FacturaPaymentStatusBadge status={f.estado_pago} />
                     </td>
                     <td className="px-4 py-3">
                       {f.archivo_url ? (

@@ -59,6 +59,8 @@ export const facturas = pgTable("facturas", {
   clienteId: uuid("cliente_id")
     .notNull()
     .references(() => clients.id),
+  /** pagada | pendiente | por_pagar — assigned by staff, visible to client */
+  estadoPago: text("estado_pago").notNull().default("por_pagar"),
   archivoUrl: text("archivo_url"),
   notas: text("notas"),
   correosAdicionales: text("correos_adicionales"),

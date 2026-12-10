@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
 import { FacturaArchiveFilesInput } from "@/components/files/factura-archive-files-input";
 import { FacturaCorreosAdicionalesField } from "@/components/facturas/factura-correos-adicionales-field";
+import { FacturaPaymentStatusBadge } from "@/components/facturas/factura-payment-status-badge";
+import { FacturaPaymentStatusField } from "@/components/facturas/factura-payment-status-field";
 import {
   FacturaFormPendingOverlay,
   FacturaSubmitButton,
@@ -19,6 +21,7 @@ export type EditFacturaInitial = {
   numero_factura: string;
   fecha: string;
   monto: string;
+  estado_pago?: string | null;
   notas: string | null;
   correos_adicionales: string | null;
   archivo_url: string | null;
@@ -30,6 +33,8 @@ type EditFacturaFormProps = {
   errorMessage?: string;
   noticeMessage?: string;
   noticeError?: boolean;
+  /** Solo admin puede cambiar el estado de pago. */
+  canAssignPaymentStatus?: boolean;
 };
 
 const fieldClass =
@@ -53,6 +58,7 @@ export function EditFacturaForm({
   errorMessage,
   noticeMessage,
   noticeError,
+  canAssignPaymentStatus = false,
 }: EditFacturaFormProps) {
   const fechaInput = formatDateForInput(factura.fecha);
   const montoInput = formatMontoForInput(factura.monto);
@@ -153,6 +159,23 @@ export function EditFacturaForm({
             />
           </div>
         </div>
+
+        {canAssignPaymentStatus ? (
+          <FacturaPaymentStatusField
+            defaultValue={factura.estado_pago}
+            className={fieldClass}
+          />
+        ) : (
+          <div>
+            <p className="mb-1.5 text-sm font-medium text-slate-700">
+              Estado de pago
+            </p>
+            <FacturaPaymentStatusBadge status={factura.estado_pago} />
+            <p className="mt-1.5 text-xs text-slate-500">
+              Solo un administrador puede cambiar este estado.
+            </p>
+          </div>
+        )}
 
         <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
           <label htmlFor="notas" className="mb-1.5 block text-sm font-medium text-slate-700">

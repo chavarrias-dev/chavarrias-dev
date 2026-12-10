@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
 import { DeleteFacturaForm } from "@/components/facturas/delete-factura-form";
+import { FacturaPaymentStatusBadge } from "@/components/facturas/factura-payment-status-badge";
 import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
 import { formatShortDate } from "@/lib/format-short-date";
 
@@ -9,6 +10,7 @@ export type ClientProfileFacturaRow = {
   numero_factura: string;
   fecha: string;
   monto: string;
+  estado_pago?: string | null;
   archivo_url: string | null;
 };
 
@@ -28,7 +30,7 @@ export function ClientProfileFacturasTable({
   isStaff,
   embedded = false,
 }: ClientProfileFacturasTableProps) {
-  const actionsColSpan = isStaff ? 5 : 4;
+  const actionsColSpan = isStaff ? 6 : 5;
 
   return (
     <section className={embedded ? undefined : "mb-10"}>
@@ -65,6 +67,7 @@ export function ClientProfileFacturasTable({
                 <th className="px-4 py-3 font-medium text-slate-700">Número</th>
                 <th className="px-4 py-3 font-medium text-slate-700">Fecha</th>
                 <th className="px-4 py-3 font-medium text-slate-700">Monto</th>
+                <th className="px-4 py-3 font-medium text-slate-700">Estado</th>
                 <th className="px-4 py-3 font-medium text-slate-700">Archivo</th>
                 {isStaff ? (
                   <th className="px-4 py-3 font-medium text-slate-700"> </th>
@@ -98,6 +101,9 @@ export function ClientProfileFacturasTable({
                         style: "currency",
                         currency: "MXN",
                       })}
+                    </td>
+                    <td className="px-4 py-3">
+                      <FacturaPaymentStatusBadge status={f.estado_pago} />
                     </td>
                     <td className="px-4 py-3">
                       {f.archivo_url ? (

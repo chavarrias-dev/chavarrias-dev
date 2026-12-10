@@ -26,6 +26,11 @@ import {
   CRM_DOCUMENTS_BUCKET,
   storageObjectPathFromPublicUrl,
 } from "@/lib/supabase-storage";
+import {
+  DEFAULT_FACTURA_PAYMENT_STATUS,
+  normalizeFacturaPaymentStatus,
+} from "@/lib/factura-payment-status";
+import { getUserRole } from "@/lib/supabase/profile-role";
 
 function wantsSendFacturaEmail(formData: FormData): boolean {
   const enviarEmail = formData.get("enviar_email");
@@ -268,6 +273,12 @@ export async function saveFactura(formData: FormData) {
     redirect(`/dashboard/facturas/new?error=${encodeURIComponent(message)}`);
   });
 
+  const role = await getUserRole(supabase, user.id);
+  const estadoPago =
+    role === "admin"
+      ? normalizeFacturaPaymentStatus(formData.get("estado_pago"))
+      : DEFAULT_FACTURA_PAYMENT_STATUS;
+
   const { data: row, error } = await supabase
     .from("facturas")
     .insert({
@@ -275,6 +286,7 @@ export async function saveFactura(formData: FormData) {
       fecha: fechaIso,
       monto,
       cliente_id: clienteId.trim(),
+      estado_pago: estadoPago,
       notas: emptyToNull(formData.get("notas")),
       correos_adicionales: serializeFacturaExtraEmails(correosAdicionales),
       archivo_url: null,
@@ -477,16 +489,25 @@ export async function updateFactura(formData: FormData) {
     );
   });
 
+  const role = await getUserRole(supabase, user.id);
+  const updatePayload: Record<string, unknown> = {
+    numero_factura: numero.trim(),
+    fecha: fechaIso,
+    monto,
+    cliente_id: clienteId.trim(),
+    notas: emptyToNull(formData.get("notas")),
+    correos_adicionales: serializeFacturaExtraEmails(correosAdicionales),
+  };
+
+  if (role === "admin") {
+    updatePayload.estado_pago = normalizeFacturaPaymentStatus(
+      formData.get("estado_pago"),
+    );
+  }
+
   const { error: updErr } = await supabase
     .from("facturas")
-    .update({
-      numero_factura: numero.trim(),
-      fecha: fechaIso,
-      monto,
-      cliente_id: clienteId.trim(),
-      notas: emptyToNull(formData.get("notas")),
-      correos_adicionales: serializeFacturaExtraEmails(correosAdicionales),
-    })
+    .update(updatePayload)
     .eq("id", id);
 
   if (updErr) {

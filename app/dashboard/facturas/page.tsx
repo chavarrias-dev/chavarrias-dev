@@ -17,6 +17,7 @@ type FacturaRow = {
   fecha: string;
   monto: string;
   cliente_id: string;
+  estado_pago: string | null;
   archivo_url: string | null;
   notas: string | null;
   correos_adicionales: string | null;
@@ -80,7 +81,7 @@ export default async function FacturasListPage({ searchParams }: PageProps) {
   let query = supabase
     .from("facturas")
     .select(
-      "id, numero_factura, fecha, monto, cliente_id, archivo_url, notas, correos_adicionales, created_at",
+      "id, numero_factura, fecha, monto, cliente_id, estado_pago, archivo_url, notas, correos_adicionales, created_at",
     );
 
   if (numeroFilter) {

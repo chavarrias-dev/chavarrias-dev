@@ -68,6 +68,7 @@ export default async function NewFacturaPage({ searchParams }: PageProps) {
         errorMessage={errorMessage}
         defaultClienteId={defaultClienteId}
         initialEmailBody={emailTemplateSettings.bodyTemplate}
+        canAssignPaymentStatus={isAdmin}
       />
     </main>
   );
