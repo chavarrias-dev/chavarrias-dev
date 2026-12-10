@@ -9,6 +9,7 @@ import {
 } from "@/components/settings/settings-users-section";
 import { AppearanceSection } from "@/components/settings/appearance-section";
 import { FacturaEmailTemplateSection } from "@/components/settings/factura-email-template-section";
+import { ExpedienteRenewalEmailTestSection } from "@/components/settings/expediente-renewal-email-test-section";
 import { DodaWhatsappNotificationsSection } from "@/components/settings/doda-whatsapp-notifications-section";
 import { NotificationsSection } from "@/components/settings/notifications-section";
 import { ProfileSection } from "@/components/settings/profile-section";
@@ -115,7 +116,7 @@ export function SettingsTabsClient(props: SettingsTabsClientProps) {
           },
           {
             id: "correo-facturas" as const,
-            label: "Correo facturas",
+            label: "Correos",
             icon: Mail,
           },
           { id: "apariencia" as const, label: "Apariencia", icon: Palette },
@@ -173,7 +174,10 @@ export function SettingsTabsClient(props: SettingsTabsClientProps) {
           <WhatsappGroupsSettingsSection />
         ) : null}
         {activeTab === "correo-facturas" && props.isAdmin ? (
-          <FacturaEmailTemplateSection />
+          <div className="space-y-6">
+            <FacturaEmailTemplateSection />
+            <ExpedienteRenewalEmailTestSection />
+          </div>
         ) : null}
         {activeTab === "apariencia" && props.isAdmin ? <AppearanceSection /> : null}
         {activeTab === "usuarios" && props.isStaff ? (
