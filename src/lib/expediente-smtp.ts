@@ -1,6 +1,6 @@
 import "server-only";
 
-/** Visible From for expediente renewal notices (SMTP auth stays on facturación). */
+/** Visible From for expediente renewal notices (sent via Resend, not facturación SMTP). */
 const DEFAULT_FROM_ADDRESS = "javier@chavarrias.com.mx";
 const DEFAULT_FROM_NAME = "Chavarrias Servicios Aduanales";
 

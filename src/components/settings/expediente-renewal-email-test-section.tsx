@@ -62,7 +62,7 @@ export function ExpedienteRenewalEmailTestSection() {
   return (
     <SettingsCard
       title="Aviso de vencimiento de documentos"
-      description="Prueba el correo automático (~7 días antes del vencimiento de Constancia y Opinión). El remitente aparece como javier@chavarrias.com.mx."
+      description="Prueba el aviso de vencimiento (~7 días antes). Debe llegar de javier@chavarrias.com.mx. Si Resend responde error de dominio, verifica chavarrias.com.mx en el panel de Resend."
     >
       {message ? (
         <SettingsAlert tone={message.tone} message={message.text} />

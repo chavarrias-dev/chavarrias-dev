@@ -1,10 +1,8 @@
 import "server-only";
 
+import { Resend } from "resend";
 import {
-  isFacturaSmtpConfigured,
-  sendFacturaSmtpEmail,
-} from "@/lib/factura-smtp";
-import {
+  getExpedienteEmailFromAddress,
   getExpedienteEmailFromHeader,
   getExpedienteEmailReplyTo,
 } from "@/lib/expediente-smtp";
@@ -35,6 +33,10 @@ function formatFechaMx(isoDate: string): string {
     month: "long",
     year: "numeric",
   });
+}
+
+export function isExpedienteRenewalEmailConfigured(): boolean {
+  return Boolean(process.env.RESEND_API_KEY?.trim());
 }
 
 export function buildExpedienteRenewalEmail(options: {
@@ -127,16 +129,19 @@ export function buildExpedienteRenewalEmail(options: {
   return { subject, text, html };
 }
 
+/**
+ * Sends via Resend so From can be javier@… (Gmail SMTP rewrites unauthorized From
+ * back to facturacion@ when that mailbox authenticates).
+ */
 export async function sendExpedienteRenewalReminderEmail(options: {
   toEmail: string;
   recipientName: string;
   docs: RenewalReminderDoc[];
   expedienteUrl?: string;
 }): Promise<void> {
-  if (!isFacturaSmtpConfigured()) {
-    throw new Error(
-      "SMTP no configurado (FACTURA_SMTP_USER / FACTURA_SMTP_PASS)",
-    );
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY no está configurada");
   }
 
   const built = buildExpedienteRenewalEmail({
@@ -146,17 +151,29 @@ export async function sendExpedienteRenewalReminderEmail(options: {
   });
 
   const from = getExpedienteEmailFromHeader();
+  const replyTo = getExpedienteEmailReplyTo();
+  const resend = new Resend(apiKey);
 
-  await sendFacturaSmtpEmail({
-    to: [options.toEmail],
+  const { error } = await resend.emails.send({
+    from,
+    to: options.toEmail,
+    replyTo,
     subject: built.subject,
     text: built.text,
     html: built.html,
-    from,
-    replyTo: getExpedienteEmailReplyTo(),
   });
 
-  console.info("[expediente-renewal-email] sent", {
+  if (error) {
+    const message = error.message || "No se pudo enviar el correo";
+    if (/domain|verified|from/i.test(message)) {
+      throw new Error(
+        `${message} Verifica el dominio chavarrias.com.mx en Resend y permite enviar desde ${getExpedienteEmailFromAddress()}.`,
+      );
+    }
+    throw new Error(message);
+  }
+
+  console.info("[expediente-renewal-email] sent via Resend", {
     to: options.toEmail,
     from,
     docs: options.docs.map((d) => d.documentType),

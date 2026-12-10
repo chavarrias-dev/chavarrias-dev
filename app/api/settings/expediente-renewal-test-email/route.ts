@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { sendExpedienteRenewalReminderEmail } from "@/lib/expediente-renewal-email";
-import { isFacturaSmtpConfigured } from "@/lib/factura-smtp";
+import {
+  isExpedienteRenewalEmailConfigured,
+  sendExpedienteRenewalReminderEmail,
+} from "@/lib/expediente-renewal-email";
 import { getUserRole } from "@/lib/supabase/profile-role";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -35,12 +37,11 @@ export async function POST(req: Request) {
     );
   }
 
-  if (!isFacturaSmtpConfigured()) {
+  if (!isExpedienteRenewalEmailConfigured()) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          "SMTP no configurado. Revisa FACTURA_SMTP_USER y FACTURA_SMTP_PASS.",
+        error: "RESEND_API_KEY no está configurada (necesaria para el remitente javier@).",
       },
       { status: 400 },
     );
