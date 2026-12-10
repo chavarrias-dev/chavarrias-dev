@@ -21,6 +21,7 @@ import {
   type ValidityPeriod,
 } from "@/lib/documents-config";
 import { isDocumentTypeLabelsTableMissing } from "@/lib/document-type-labels";
+import { expirationForExpedienteUpload } from "@/lib/expediente-renewal";
 import { getUserRole } from "@/lib/supabase/profile-role";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -332,21 +333,27 @@ export async function quickUploadClientDocument(
     archivoUrl = uploaded.url;
   }
 
-  const expiration = existing
-    ? {
-        fechaVencimiento: existing.fecha_vencimiento,
-        sinVencimiento: existing.sin_vencimiento ?? false,
-        validoManualmente: existing.valido_manualmente ?? true,
-      }
-    : {
-        fechaVencimiento: null as string | null,
-        sinVencimiento: true,
-        validoManualmente: true,
-      };
+  const forcedRenewal = expirationForExpedienteUpload(
+    documentType,
+    fechaSubida,
+  );
+  const expiration = forcedRenewal
+    ? forcedRenewal
+    : existing
+      ? {
+          fechaVencimiento: existing.fecha_vencimiento,
+          sinVencimiento: existing.sin_vencimiento ?? false,
+          validoManualmente: existing.valido_manualmente ?? true,
+        }
+      : {
+          fechaVencimiento: null as string | null,
+          sinVencimiento: true,
+          validoManualmente: true,
+        };
 
   const status = calculateDocumentStatus(archivoUrl, expiration);
 
-  const payload = {
+  const payload: Record<string, unknown> = {
     client_id: clientId,
     document_type: documentType,
     archivo_url: archivoUrl,
@@ -358,6 +365,10 @@ export async function quickUploadClientDocument(
     valido_manualmente: expiration.validoManualmente,
     status,
   };
+
+  if (forcedRenewal) {
+    payload.recordatorio_vencimiento_para = null;
+  }
 
   if (existing) {
     const { error: updErr } = await supabase
@@ -418,12 +429,10 @@ export async function configureClientDocument(
   }
 
   const existing = await fetchExistingDocument(supabase, clientId, documentType);
-  const fechaSubidaRaw = existing?.fecha_subida;
-  const fechaSubida = fechaSubidaRaw ? new Date(fechaSubidaRaw) : new Date();
-  const expiration = parseExpirationFromForm(formData, fechaSubida);
   const notas = emptyToNull(formData.get("notas"));
 
   let archivoUrl = existing?.archivo_url ?? null;
+  const previousArchivo = existing?.archivo_url ?? null;
 
   const resolved = await resolveClientArchive(
     supabase,
@@ -434,20 +443,39 @@ export async function configureClientDocument(
   if (!resolved.ok) return resolved;
   if (resolved.url) archivoUrl = resolved.url;
 
+  const fileChanged = Boolean(resolved.url && resolved.url !== previousArchivo);
+  const fechaSubida = fileChanged
+    ? new Date()
+    : existing?.fecha_subida
+      ? new Date(existing.fecha_subida)
+      : new Date();
+  const forcedRenewal =
+    fileChanged || !existing
+      ? expirationForExpedienteUpload(documentType, fechaSubida)
+      : null;
+  const expiration =
+    forcedRenewal ?? parseExpirationFromForm(formData, fechaSubida);
+
   const status = calculateDocumentStatus(archivoUrl, expiration);
 
-  const payload = {
+  const payload: Record<string, unknown> = {
     client_id: clientId,
     document_type: documentType,
     archivo_url: archivoUrl,
     fecha_vencimiento: expiration.fechaVencimiento,
-    fecha_subida: existing?.fecha_subida ?? new Date().toISOString(),
+    fecha_subida: fileChanged
+      ? fechaSubida.toISOString()
+      : (existing?.fecha_subida ?? new Date().toISOString()),
     subido_por: user.id,
     notas,
     sin_vencimiento: expiration.sinVencimiento,
     valido_manualmente: expiration.validoManualmente,
     status,
   };
+
+  if (forcedRenewal) {
+    payload.recordatorio_vencimiento_para = null;
+  }
 
   if (existing) {
     const { error: updErr } = await supabase
@@ -501,7 +529,12 @@ export async function uploadClientDocument(
 
   const notas = emptyToNull(formData.get("notas"));
   const fechaSubida = new Date();
-  const expiration = parseExpirationFromForm(formData, fechaSubida);
+  const forcedRenewal = expirationForExpedienteUpload(
+    documentType,
+    fechaSubida,
+  );
+  const expiration =
+    forcedRenewal ?? parseExpirationFromForm(formData, fechaSubida);
 
   const { data: clientRow } = await supabase
     .from("clients")
@@ -533,7 +566,7 @@ export async function uploadClientDocument(
     .eq("document_type", documentType)
     .maybeSingle();
 
-  const payload = {
+  const payload: Record<string, unknown> = {
     client_id: trimmedClientId,
     document_type: documentType,
     archivo_url: archivoUrl,
@@ -545,6 +578,10 @@ export async function uploadClientDocument(
     valido_manualmente: expiration.validoManualmente,
     status,
   };
+
+  if (forcedRenewal) {
+    payload.recordatorio_vencimiento_para = null;
+  }
 
   if (existing) {
     const { error: updErr } = await supabase
@@ -612,12 +649,8 @@ export async function updateClientDocument(formData: FormData) {
 
   const documentType = (existingDoc as { document_type: string }).document_type;
   const notas = emptyToNull(formData.get("notas"));
-  const fechaSubidaRaw = (existingDoc as { fecha_subida: string | null })
-    .fecha_subida;
-  const fechaSubida = fechaSubidaRaw ? new Date(fechaSubidaRaw) : new Date();
-  const expiration = parseExpirationFromForm(formData, fechaSubida);
-
   let archivoUrl = (existingDoc as { archivo_url: string | null }).archivo_url;
+  const previousArchivo = archivoUrl;
 
   const resolved = await resolveClientArchive(
     supabase,
@@ -638,18 +671,38 @@ export async function updateClientDocument(formData: FormData) {
   }
   if (resolved.url) archivoUrl = resolved.url;
 
+  const fileChanged = Boolean(resolved.url && resolved.url !== previousArchivo);
+  const fechaSubida = fileChanged
+    ? new Date()
+    : (existingDoc as { fecha_subida: string | null }).fecha_subida
+      ? new Date((existingDoc as { fecha_subida: string }).fecha_subida)
+      : new Date();
+  const forcedRenewal = fileChanged
+    ? expirationForExpedienteUpload(documentType, fechaSubida)
+    : null;
+  const expiration =
+    forcedRenewal ?? parseExpirationFromForm(formData, fechaSubida);
+
   const status = calculateDocumentStatus(archivoUrl, expiration);
+
+  const updatePayload: Record<string, unknown> = {
+    archivo_url: archivoUrl,
+    fecha_vencimiento: expiration.fechaVencimiento,
+    notas,
+    sin_vencimiento: expiration.sinVencimiento,
+    valido_manualmente: expiration.validoManualmente,
+    status,
+  };
+  if (fileChanged) {
+    updatePayload.fecha_subida = fechaSubida.toISOString();
+  }
+  if (forcedRenewal) {
+    updatePayload.recordatorio_vencimiento_para = null;
+  }
 
   const { error: updErr } = await supabase
     .from("client_documents")
-    .update({
-      archivo_url: archivoUrl,
-      fecha_vencimiento: expiration.fechaVencimiento,
-      notas,
-      sin_vencimiento: expiration.sinVencimiento,
-      valido_manualmente: expiration.validoManualmente,
-      status,
-    })
+    .update(updatePayload)
     .eq("id", trimmedDocId);
 
   if (updErr) {

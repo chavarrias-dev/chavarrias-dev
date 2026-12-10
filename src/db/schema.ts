@@ -106,6 +106,10 @@ export const clientDocuments = pgTable("client_documents", {
   status: text("status").notNull().default("pendiente"),
   validoManualmente: boolean("valido_manualmente").default(true),
   sinVencimiento: boolean("sin_vencimiento").default(false),
+  /** fecha_vencimiento for which the 1-week renewal reminder email was already sent */
+  recordatorioVencimientoPara: date("recordatorio_vencimiento_para", {
+    mode: "string",
+  }),
 });
 
 export const dodaLookupStatusEnum = pgEnum("doda_lookup_status", [
