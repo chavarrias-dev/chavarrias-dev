@@ -2,8 +2,11 @@
 
 import type { KeyboardEvent, MouseEvent } from "react";
 import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowDownAZ, ArrowUpAZ } from "lucide-react";
 import { DeleteClientForm } from "@/components/clients/delete-client-form";
+import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
 
 export type ClientsListRow = {
   id: string;
@@ -17,6 +20,10 @@ export type ClientsListRow = {
   created_at: string | null;
 };
 
+type SortOrder = "desc" | "asc";
+
+const SORT_STORAGE_KEY = "clients-list-sort-order";
+
 type ClientsListTableProps = {
   rows: ClientsListRow[];
   isStaff: boolean;
@@ -27,20 +34,91 @@ function stopRowNavigate(event: MouseEvent | KeyboardEvent) {
   event.stopPropagation();
 }
 
+function compareClients(
+  a: ClientsListRow,
+  b: ClientsListRow,
+  order: SortOrder,
+): number {
+  const dateA = a.created_at ? Date.parse(a.created_at) : 0;
+  const dateB = b.created_at ? Date.parse(b.created_at) : 0;
+  if (dateA !== dateB) {
+    return order === "desc" ? dateB - dateA : dateA - dateB;
+  }
+  const nameCmp = a.full_name.localeCompare(b.full_name, "es", {
+    sensitivity: "base",
+  });
+  return order === "desc" ? -nameCmp : nameCmp;
+}
+
 export function ClientsListTable({
   rows,
   isStaff,
   isAdmin,
 }: ClientsListTableProps) {
   const router = useRouter();
+  const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(SORT_STORAGE_KEY);
+      if (stored === "asc" || stored === "desc") {
+        setSortOrder(stored);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function toggleSortOrder() {
+    setSortOrder((current) => {
+      const next: SortOrder = current === "desc" ? "asc" : "desc";
+      try {
+        localStorage.setItem(SORT_STORAGE_KEY, next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
+
+  const sortedRows = useMemo(
+    () => [...rows].sort((a, b) => compareClients(a, b, sortOrder)),
+    [rows, sortOrder],
+  );
+  const isNewestFirst = sortOrder === "desc";
 
   function goToProfile(clientId: string) {
     router.push(`/dashboard/clients/${clientId}`);
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-      <div className="overflow-x-auto">
+    <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+      <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <p className="text-xs text-slate-500">
+          {isNewestFirst
+            ? "Orden: más recientes primero"
+            : "Orden: más antiguas primero"}
+        </p>
+        <button
+          type="button"
+          onClick={toggleSortOrder}
+          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+          aria-label={
+            isNewestFirst
+              ? "Cambiar a más antiguas primero"
+              : "Cambiar a más recientes primero"
+          }
+        >
+          {isNewestFirst ? (
+            <ArrowDownAZ className="size-4 text-[#227DE8]" aria-hidden />
+          ) : (
+            <ArrowUpAZ className="size-4 text-[#227DE8]" aria-hidden />
+          )}
+          {isNewestFirst ? "Más antiguas primero" : "Más recientes primero"}
+        </button>
+      </div>
+
+      <div className={DASHBOARD_TABLE_SCROLL_CLASS}>
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/80">
@@ -58,7 +136,7 @@ export function ClientsListTable({
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 ? (
+            {sortedRows.length === 0 ? (
               <tr>
                 <td
                   colSpan={isStaff ? 7 : 6}
@@ -78,7 +156,7 @@ export function ClientsListTable({
                 </td>
               </tr>
             ) : (
-              rows.map((c) => (
+              sortedRows.map((c) => (
                 <tr
                   key={c.id}
                   role="link"

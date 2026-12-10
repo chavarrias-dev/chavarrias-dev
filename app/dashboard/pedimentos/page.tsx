@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { ArchiveFileLink } from "@/components/files/archive-file-link";
 import { MxDateInput } from "@/components/forms/mx-date-input";
-import { DeletePedimentoForm } from "@/components/pedimentos/delete-pedimento-form";
+import {
+  PedimentosListTable,
+  type PedimentosListRow,
+} from "@/components/pedimentos/pedimentos-list-table";
 import { formatPedimentoNumber } from "@/lib/pedimento-number";
 import { getUserRole } from "@/lib/supabase/profile-role";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -11,18 +13,6 @@ import {
 } from "@/lib/dashboard-layout";
 import { normalizeFormDateToIso } from "@/lib/mx-date";
 
-type PedimentoRow = {
-  id: string;
-  numero_pedimento: string;
-  fecha: string;
-  fecha_cierre: string | null;
-  aduana: string;
-  cliente_id: string | null;
-  archivo_url: string | null;
-  notas: string | null;
-  created_at: string | null;
-};
-
 type ClientOption = {
   id: string;
   full_name: string;
@@ -30,46 +20,6 @@ type ClientOption = {
 
 const fieldClass =
   "w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-[15px] text-slate-900 shadow-none outline-none transition-all duration-200 placeholder:text-slate-400 focus:border-[#227DE8] focus:ring-2 focus:ring-[#227DE8]/20";
-
-function pedimentoMonthKey(fecha: string | null | undefined): string {
-  if (!fecha) return "sin-fecha";
-  const d = fecha.slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(0, 7) : "sin-fecha";
-}
-
-function formatPedimentoMonthHeading(monthKey: string): string {
-  if (monthKey === "sin-fecha") return "Sin fecha de apertura";
-  const [year, month] = monthKey.split("-").map(Number);
-  if (!year || !month) return monthKey;
-  const label = new Date(year, month - 1, 1).toLocaleDateString("es-MX", {
-    month: "long",
-    year: "numeric",
-  });
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
-function groupPedimentosByAperturaMonth(
-  rows: PedimentoRow[],
-): { monthKey: string; items: PedimentoRow[] }[] {
-  const map = new Map<string, PedimentoRow[]>();
-  for (const row of rows) {
-    const key = pedimentoMonthKey(row.fecha);
-    const list = map.get(key);
-    if (list) {
-      list.push(row);
-    } else {
-      map.set(key, [row]);
-    }
-  }
-
-  return [...map.entries()]
-    .sort(([a], [b]) => {
-      if (a === "sin-fecha") return 1;
-      if (b === "sin-fecha") return -1;
-      return a.localeCompare(b);
-    })
-    .map(([monthKey, items]) => ({ monthKey, items }));
-}
 
 type PageProps = {
   searchParams: Promise<{
@@ -136,16 +86,16 @@ export default async function PedimentosListPage({ searchParams }: PageProps) {
     query = query.lte("fecha", fechaHasta);
   }
 
-  let pedimentos: PedimentoRow[] | null = null;
+  let pedimentos: PedimentosListRow[] | null = null;
   let error: { message: string } | null = null;
 
   if (!isStaff && !clienteIdForCliente) {
     pedimentos = [];
   } else {
     const result = await query
-      .order("fecha", { ascending: true })
-      .order("numero_pedimento", { ascending: true });
-    pedimentos = result.data as PedimentoRow[] | null;
+      .order("fecha", { ascending: false })
+      .order("numero_pedimento", { ascending: false });
+    pedimentos = result.data as PedimentosListRow[] | null;
     error = result.error;
   }
 
@@ -159,13 +109,11 @@ export default async function PedimentosListPage({ searchParams }: PageProps) {
     clientsList = clientsList.filter((c) => c.id === clienteIdForCliente);
   }
 
-  const clientMap = new Map(
+  const clientNames = Object.fromEntries(
     clientsList.map((c) => [c.id, c.full_name]),
   );
 
-  const rows = (pedimentos ?? []) as PedimentoRow[];
-  const rowGroups = groupPedimentosByAperturaMonth(rows);
-  const colSpan = isStaff ? 8 : 7;
+  const rows = (pedimentos ?? []) as PedimentosListRow[];
 
   return (
     <main className={DASHBOARD_PAGE_MAIN_CLASS}>
@@ -283,148 +231,13 @@ export default async function PedimentosListPage({ searchParams }: PageProps) {
         </p>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1040px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80">
-                <th className="px-4 py-3 font-medium text-slate-700">Número</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Apertura</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Cierre</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Aduana</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Cliente</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Archivo</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Alta</th>
-                {isStaff ? (
-                  <th className="px-4 py-3 font-medium text-slate-700"> </th>
-                ) : null}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={isStaff ? 8 : 7}
-                    className="px-4 py-10 text-center text-sm text-slate-500"
-                  >
-                    {hasFilters ? (
-                      <>
-                        No hay resultados con estos filtros.{" "}
-                        <Link
-                          href="/dashboard/pedimentos"
-                          className="font-medium text-[#227DE8] underline-offset-2 hover:underline"
-                        >
-                          Limpiar filtros
-                        </Link>
-                      </>
-                    ) : (
-                      <>
-                        {!isStaff && !clienteIdForCliente ? (
-                          "Tu cuenta no está vinculada a un cliente en el sistema."
-                        ) : (
-                          <>
-                            Aún no hay pedimentos.{" "}
-                            {isStaff ? (
-                              <Link
-                                href="/dashboard/pedimentos/new"
-                                className="font-medium text-[#227DE8] underline-offset-2 hover:underline"
-                              >
-                                Registrar el primero
-                              </Link>
-                            ) : null}
-                          </>
-                        )}
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                rowGroups.flatMap(({ monthKey, items }) => [
-                  <tr
-                    key={`month-${monthKey}`}
-                    className="border-b border-slate-200 bg-slate-50/90"
-                  >
-                    <td
-                      colSpan={colSpan}
-                      className="px-4 py-2.5 text-xs font-semibold tracking-wide text-slate-600"
-                    >
-                      {formatPedimentoMonthHeading(monthKey)}
-                    </td>
-                  </tr>,
-                  ...items.map((p) => (
-                    <tr
-                      key={p.id}
-                      className="border-b border-slate-100 transition-colors duration-200 last:border-0 hover:bg-slate-50/60"
-                    >
-                      <td className="px-4 py-3 font-medium tracking-wide text-slate-900">
-                        {formatPedimentoNumber(p.numero_pedimento)}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {p.fecha
-                          ? new Date(p.fecha + "T12:00:00").toLocaleDateString(
-                              "es-MX",
-                              {
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                              },
-                            )
-                          : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {p.fecha_cierre
-                          ? new Date(
-                              p.fecha_cierre + "T12:00:00",
-                            ).toLocaleDateString("es-MX", {
-                              day: "2-digit",
-                              month: "short",
-                              year: "numeric",
-                            })
-                          : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-slate-700">{p.aduana}</td>
-                      <td className="px-4 py-3 text-slate-700">
-                        {p.cliente_id
-                          ? (clientMap.get(p.cliente_id) ?? "—")
-                          : "—"}
-                      </td>
-                      <td className="px-4 py-3">
-                        {p.archivo_url ? (
-                          <ArchiveFileLink href={p.archivo_url} />
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                    </td>
-                    <td className="px-4 py-3 text-slate-500">
-                      {p.created_at
-                        ? new Date(p.created_at).toLocaleDateString("es-MX", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })
-                        : "—"}
-                    </td>
-                    {isStaff ? (
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/dashboard/pedimentos/${p.id}/edit`}
-                            className="font-medium text-[#227DE8] underline-offset-2 transition-colors duration-200 hover:underline"
-                          >
-                            Editar
-                          </Link>
-                          <DeletePedimentoForm pedimentoId={p.id} />
-                        </div>
-                      </td>
-                    ) : null}
-                  </tr>
-                  )),
-                ])
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <PedimentosListTable
+        rows={rows}
+        clientNames={clientNames}
+        isStaff={isStaff}
+        hasFilters={hasFilters}
+        showUnlinkedEmpty={!isStaff && !clienteIdForCliente}
+      />
     </main>
   );
 }
