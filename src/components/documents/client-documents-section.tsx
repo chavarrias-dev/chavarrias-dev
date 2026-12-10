@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Settings } from "lucide-react";
+import { Check, Pencil, Settings, X } from "lucide-react";
 import { DocumentStatusBadge } from "@/components/documents/document-status-badge";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
 import {
@@ -22,11 +22,13 @@ import {
 import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
 import {
   quickUploadClientDocument,
+  updateDocumentTypeDisplayName,
 } from "../../../app/dashboard/clients/[id]/documents/actions";
 
 export type ClientDocumentRowData = {
   id?: string;
   documentType: DocumentType;
+  displayName: string;
   archivoUrl: string | null;
   fechaVencimiento: string | null;
   fechaSubida: string | null;
@@ -39,6 +41,7 @@ export type ClientDocumentRowData = {
 type ClientDocumentsSectionProps = {
   clientId: string;
   isStaff: boolean;
+  isAdmin?: boolean;
   documents: ClientDocumentRowData[];
   allowClientUpload?: boolean;
   sectionTitle?: string;
@@ -67,6 +70,7 @@ function formatShortDate(value: string | null): string {
 export function ClientDocumentsSection({
   clientId,
   isStaff,
+  isAdmin = false,
   documents,
   allowClientUpload = false,
   sectionTitle = "Documentos",
@@ -84,7 +88,13 @@ export function ClientDocumentsSection({
   const [uploadingType, setUploadingType] = useState<DocumentType | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [labelOverrides, setLabelOverrides] = useState<
+    Partial<Record<DocumentType, string>>
+  >({});
+  const [editingType, setEditingType] = useState<DocumentType | null>(null);
+  const [editingValue, setEditingValue] = useState("");
   const [, startUploadTransition] = useTransition();
+  const [isRenaming, startRenameTransition] = useTransition();
 
   useEffect(() => {
     if (!successMessage) {
@@ -113,6 +123,7 @@ export function ClientDocumentsSection({
   const openConfigureModal = (row: ClientDocumentRowData) => {
     setConfigureDocument({
       documentType: row.documentType,
+      displayName: resolveDisplayName(row),
       archivoUrl: row.archivoUrl,
       fechaVencimiento: row.fechaVencimiento,
       fechaSubida: row.fechaSubida,
@@ -122,6 +133,51 @@ export function ClientDocumentsSection({
     });
     setConfigureOpen(true);
   };
+
+  function resolveDisplayName(row: ClientDocumentRowData): string {
+    return labelOverrides[row.documentType]?.trim() || row.displayName;
+  }
+
+  function startRename(row: ClientDocumentRowData) {
+    setEditingType(row.documentType);
+    setEditingValue(resolveDisplayName(row));
+    setErrorMessage(null);
+  }
+
+  function cancelRename() {
+    setEditingType(null);
+    setEditingValue("");
+  }
+
+  function saveRename(documentType: DocumentType) {
+    const nextName = editingValue.trim();
+    if (!nextName) {
+      setErrorMessage("El nombre visible no puede quedar vacío");
+      return;
+    }
+
+    startRenameTransition(async () => {
+      const formData = new FormData();
+      formData.append("documentType", documentType);
+      formData.append("displayName", nextName);
+      const result = await updateDocumentTypeDisplayName(formData);
+      if (!result.ok) {
+        setErrorMessage(result.error);
+        return;
+      }
+
+      setLabelOverrides((current) => ({
+        ...current,
+        [documentType]: result.displayName,
+      }));
+      setEditingType(null);
+      setEditingValue("");
+      setSuccessMessage(
+        `Nombre visible actualizado a "${result.displayName}".`,
+      );
+      router.refresh();
+    });
+  }
 
   const handleSubirClick = (documentType: DocumentType) => {
     setPendingUploadType(documentType);
@@ -175,9 +231,12 @@ export function ClientDocumentsSection({
       setPendingUploadType(null);
 
       if (result.ok) {
-        setSuccessMessage(
-          `Archivo de "${documentType}" subido correctamente.`,
-        );
+        const label =
+          labelOverrides[documentType]?.trim() ||
+          documents.find((row) => row.documentType === documentType)
+            ?.displayName ||
+          documentType;
+        setSuccessMessage(`Archivo de "${label}" subido correctamente.`);
         router.refresh();
       } else {
         setErrorMessage(result.error);
@@ -273,6 +332,8 @@ export function ClientDocumentsSection({
             <tbody>
               {documents.map((row) => {
                 const isUploading = uploadingType === row.documentType;
+                const displayName = resolveDisplayName(row);
+                const isEditing = editingType === row.documentType;
 
                 return (
                   <tr
@@ -280,7 +341,67 @@ export function ClientDocumentsSection({
                     className="border-b border-slate-100 table-row-interactive last:border-0 hover:bg-slate-50/60"
                   >
                     <td className="px-4 py-3 font-medium text-slate-900">
-                      {row.documentType}
+                      {isEditing ? (
+                        <div className="flex max-w-md flex-col gap-2 sm:flex-row sm:items-center">
+                          <input
+                            type="text"
+                            value={editingValue}
+                            onChange={(event) =>
+                              setEditingValue(event.target.value)
+                            }
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                saveRename(row.documentType);
+                              }
+                              if (event.key === "Escape") {
+                                event.preventDefault();
+                                cancelRename();
+                              }
+                            }}
+                            disabled={isRenaming}
+                            maxLength={120}
+                            autoFocus
+                            aria-label="Nombre visible del documento"
+                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#227DE8] focus:ring-2 focus:ring-[#227DE8]/20"
+                          />
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => saveRename(row.documentType)}
+                              disabled={isRenaming}
+                              className="inline-flex size-8 items-center justify-center rounded-lg bg-[#227DE8] text-white transition hover:bg-[#1a6ed4] disabled:opacity-60"
+                              aria-label="Guardar nombre"
+                            >
+                              <Check className="size-3.5" aria-hidden />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelRename}
+                              disabled={isRenaming}
+                              className="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:opacity-60"
+                              aria-label="Cancelar"
+                            >
+                              <X className="size-3.5" aria-hidden />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-start gap-2">
+                          <span>{displayName}</span>
+                          {isAdmin ? (
+                            <button
+                              type="button"
+                              onClick={() => startRename(row)}
+                              className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-[#227DE8]"
+                              aria-label={`Editar nombre de ${displayName}`}
+                              title="Editar nombre visible"
+                            >
+                              <Pencil className="size-3.5" aria-hidden />
+                            </button>
+                          ) : null}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <DocumentStatusBadge status={row.status} />

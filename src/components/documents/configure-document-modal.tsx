@@ -15,6 +15,7 @@ const fieldClass =
 
 export type ConfigureModalDocument = {
   documentType: DocumentType;
+  displayName?: string;
   archivoUrl?: string | null;
   fechaVencimiento?: string | null;
   fechaSubida?: string | null;
@@ -67,6 +68,8 @@ export function ConfigureDocumentModal({
     return null;
   }
 
+  const visibleName = document.displayName?.trim() || document.documentType;
+
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage(null);
@@ -76,7 +79,7 @@ export function ConfigureDocumentModal({
       const result = await configureClientDocument(formData);
       if (result.ok) {
         onSuccess(
-          `Configuración de "${document.documentType}" guardada correctamente.`,
+          `Configuración de "${visibleName}" guardada correctamente.`,
         );
         onClose();
         router.refresh();
@@ -100,7 +103,7 @@ export function ConfigureDocumentModal({
               id="configure-document-title"
               className="text-lg font-medium tracking-tight text-slate-900"
             >
-              Configurar — {document.documentType}
+              Configurar — {visibleName}
             </h2>
             <p className="mt-0.5 text-sm text-slate-500">
               Define vigencia, validez y notas del documento.

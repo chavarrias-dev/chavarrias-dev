@@ -99,7 +99,7 @@ export async function DocumentAlerts() {
             <li key={alert.id} className="px-4 py-3">
               <p className="text-sm text-slate-800">
                 El documento{" "}
-                <span className="font-medium">{alert.documentType}</span> del
+                <span className="font-medium">{alert.displayName}</span> del
                 cliente{" "}
                 <span className="font-medium">{alert.clientName}</span>{" "}
                 {alert.status === "vencido" ? "venció" : "vence"} el{" "}

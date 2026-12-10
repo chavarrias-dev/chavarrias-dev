@@ -7,6 +7,7 @@ import {
   type DocumentStatus,
   type DocumentType,
 } from "@/lib/documents-config";
+import { getDocumentTypeLabels } from "@/lib/document-type-labels";
 import {
   calculateDocumentStatusFromRow,
   recalculateDocumentStatuses,
@@ -25,6 +26,7 @@ type ClientDocumentRow = {
 
 type ExpedienteDocument = {
   documentType: DocumentType;
+  displayName: string;
   documentId: string | null;
   status: DocumentStatus;
   archivoUrl: string | null;
@@ -111,6 +113,7 @@ export default async function ExpedientePage() {
     )
     .eq("client_id", client.id);
 
+  const documentLabels = await getDocumentTypeLabels(supabase);
   const documentsByType = new Map(
     ((documentsData ?? []) as ClientDocumentRow[]).map((doc) => [
       doc.document_type,
@@ -131,6 +134,7 @@ export default async function ExpedientePage() {
 
     return {
       documentType,
+      displayName: documentLabels[documentType],
       documentId: doc?.id ?? null,
       status,
       archivoUrl: doc?.archivo_url ?? null,
@@ -245,7 +249,7 @@ export default async function ExpedientePage() {
                   className="table-row-interactive border-b border-slate-100 last:border-0 hover:bg-slate-50/60"
                 >
                   <td className="px-4 py-3 font-medium text-slate-900">
-                    {doc.documentType}
+                    {doc.displayName}
                   </td>
                   <td className="px-4 py-3">
                     <DocumentStatusBadge status={doc.status} />

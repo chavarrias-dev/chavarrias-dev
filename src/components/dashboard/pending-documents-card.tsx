@@ -37,7 +37,7 @@ function DocumentStatusRow({ item }: { item: ClientDocumentTypeStatus }) {
         aria-hidden
       />
       <div className="min-w-0 flex-1">
-        <p className="text-sm text-slate-800">{item.documentType}</p>
+        <p className="text-sm text-slate-800">{item.displayName}</p>
         <p className="text-xs text-slate-500">{STATUS_LABEL[item.status]}</p>
       </div>
     </li>

@@ -19,6 +19,7 @@ import {
   isValidityPeriod,
   type ValidityPeriod,
 } from "@/lib/documents-config";
+import { isDocumentTypeLabelsTableMissing } from "@/lib/document-type-labels";
 import { getUserRole } from "@/lib/supabase/profile-role";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -671,4 +672,72 @@ export async function refreshDocumentStatuses() {
     return;
   }
   await recalculateDocumentStatuses(supabase);
+}
+
+export type UpdateDocumentTypeLabelResult =
+  | { ok: true; displayName: string }
+  | { ok: false; error: string };
+
+/** Admin-only: rename the visible title for an expediente document slot. */
+export async function updateDocumentTypeDisplayName(
+  formData: FormData,
+): Promise<UpdateDocumentTypeLabelResult> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { ok: false, error: "No autenticado" };
+  }
+
+  const role = await getUserRole(supabase, user.id);
+  if (role !== "admin") {
+    return { ok: false, error: "Solo un administrador puede editar los nombres" };
+  }
+
+  const documentType = getFormString(formData, "documentType", "document_type");
+  if (!documentType || !isDocumentType(documentType)) {
+    return { ok: false, error: "Tipo de documento inválido" };
+  }
+
+  const displayName = getFormString(formData, "displayName", "display_name");
+  if (!displayName) {
+    return { ok: false, error: "El nombre visible no puede quedar vacío" };
+  }
+  if (displayName.length > 120) {
+    return { ok: false, error: "El nombre es demasiado largo (máx. 120)" };
+  }
+
+  const payload = {
+    document_type: documentType,
+    display_name: displayName,
+    updated_at: new Date().toISOString(),
+    updated_by: user.id,
+  };
+
+  const { error } = await supabase
+    .from("document_type_labels")
+    .upsert(payload, { onConflict: "document_type" });
+
+  if (error) {
+    if (isDocumentTypeLabelsTableMissing(error)) {
+      return {
+        ok: false,
+        error:
+          "Falta aplicar la migración document_type_labels en la base de datos",
+      };
+    }
+    return { ok: false, error: error.message };
+  }
+
+  await logActivity(supabase, {
+    userId: user.id,
+    userEmail: user.email ?? "",
+    action: "renombró tipo de documento del expediente",
+    entityType: "documento",
+    entityId: documentType,
+    entityName: displayName,
+  });
+
+  return { ok: true, displayName };
 }

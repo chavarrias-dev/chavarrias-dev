@@ -98,7 +98,7 @@ export function DocumentExpiringCard({ alerts }: DocumentExpiringCardProps) {
                   {alert.clientName}
                 </td>
                 <td className="px-4 py-3 text-slate-700">
-                  {alert.documentType}
+                  {alert.displayName}
                 </td>
                 <td className="px-4 py-3 text-slate-600">
                   {formatShortDate(alert.fechaVencimiento)}

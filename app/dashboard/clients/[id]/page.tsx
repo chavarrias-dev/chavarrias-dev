@@ -18,6 +18,7 @@ import {
   DOCUMENT_TYPES,
   type DocumentStatus,
 } from "@/lib/documents-config";
+import { getDocumentTypeLabels } from "@/lib/document-type-labels";
 import {
   calculateDocumentStatusFromRow,
   recalculateDocumentStatuses,
@@ -114,6 +115,7 @@ export default async function ClientProfilePage({
 
   const role = await getUserRole(supabase, user.id);
   const isStaff = role === "admin" || role === "empleado";
+  const isAdmin = role === "admin";
 
   const access = await assertClientRecordAccess(
     supabase,
@@ -172,6 +174,7 @@ export default async function ClientProfilePage({
 
   const facturas = (facturasData ?? []) as FacturaRow[];
   const pedimentos = (pedimentosData ?? []) as PedimentoRow[];
+  const documentLabels = await getDocumentTypeLabels(supabase);
   const documentsByType = new Map(
     ((documentsData ?? []) as ClientDocumentRow[]).map((doc) => [
       doc.document_type,
@@ -185,6 +188,7 @@ export default async function ClientProfilePage({
       return {
         id: doc?.id,
         documentType,
+        displayName: documentLabels[documentType],
         archivoUrl: doc?.archivo_url ?? null,
         fechaVencimiento: doc?.fecha_vencimiento ?? null,
         fechaSubida: doc?.fecha_subida ?? null,
@@ -388,6 +392,7 @@ export default async function ClientProfilePage({
               <ClientDocumentsSection
                 clientId={id}
                 isStaff={isStaff}
+                isAdmin={isAdmin}
                 documents={clientDocuments}
                 allowClientUpload={!isStaff}
                 sectionTitle={isStaff ? "Documentos" : "Mi expediente"}

@@ -3,6 +3,10 @@ import {
   DOCUMENT_TYPES,
   type DocumentStatus,
 } from "@/lib/documents-config";
+import {
+  getDocumentTypeLabels,
+  resolveDocumentTypeLabel,
+} from "@/lib/document-type-labels";
 
 function startOfDay(date: Date): Date {
   const d = new Date(date);
@@ -167,6 +171,7 @@ export type DocumentAlert = {
   clientId: string;
   clientName: string;
   documentType: string;
+  displayName: string;
   fechaVencimiento: string;
   status: "por_vencer" | "vencido";
   daysRemaining: number;
@@ -196,6 +201,7 @@ export async function fetchDocumentAlerts(
     return [];
   }
 
+  const labels = await getDocumentTypeLabels(supabase);
   const today = new Date();
   return (data as Array<{
     id: string;
@@ -215,6 +221,7 @@ export async function fetchDocumentAlerts(
       clientId: row.client_id,
       clientName,
       documentType: row.document_type,
+      displayName: resolveDocumentTypeLabel(row.document_type, labels),
       fechaVencimiento: row.fecha_vencimiento,
       status: row.status as "por_vencer" | "vencido",
       daysRemaining: daysUntilExpiration(row.fecha_vencimiento, today) ?? 0,
@@ -224,6 +231,7 @@ export async function fetchDocumentAlerts(
 
 export type ClientDocumentTypeStatus = {
   documentType: string;
+  displayName: string;
   status: DocumentStatus;
 };
 
@@ -269,6 +277,7 @@ export async function fetchClientsWithDocumentIssues(
     return { totalClientsWithIssues: 0, clients: [] };
   }
 
+  const labels = await getDocumentTypeLabels(supabase);
   const docsByClient = new Map<string, Map<string, ClientDocumentDbRow>>();
 
   for (const row of (docRows ?? []) as ClientDocumentDbRow[]) {
@@ -298,7 +307,11 @@ export async function fetchClientsWithDocumentIssues(
             })
           : "pendiente";
 
-        return { documentType, status };
+        return {
+          documentType,
+          displayName: resolveDocumentTypeLabel(documentType, labels),
+          status,
+        };
       },
     );
 
@@ -350,6 +363,7 @@ export async function fetchPendingDocumentTypesForClient(
     return [];
   }
 
+  const labels = await getDocumentTypeLabels(supabase);
   const docsByType = new Map(
     ((docRows ?? []) as ClientDocumentDbRow[]).map((row) => [
       row.document_type,
@@ -369,5 +383,5 @@ export async function fetchPendingDocumentTypesForClient(
       : "pendiente";
 
     return status === "pendiente";
-  });
+  }).map((documentType) => resolveDocumentTypeLabel(documentType, labels));
 }

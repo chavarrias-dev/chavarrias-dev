@@ -210,6 +210,14 @@ export const facturaEmailSettings = pgTable("factura_email_settings", {
   updatedBy: uuid("updated_by").references(() => profiles.id),
 });
 
+/** Editable display names for expediente document slots (keys stay in DOCUMENT_TYPES). */
+export const documentTypeLabels = pgTable("document_type_labels", {
+  documentType: text("document_type").primaryKey(),
+  displayName: text("display_name").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: uuid("updated_by").references(() => profiles.id),
+});
+
 export const whatsappMessages = pgTable("whatsapp_messages", {
   id: uuid("id").primaryKey().defaultRandom(),
   waMessageId: text("wa_message_id").unique(),
