@@ -8,8 +8,10 @@ import {
 import type { DocumentType } from "@/lib/documents-config";
 
 /** Tipos de expediente donde el cliente puede subir fotos (se guardan en ZIP). */
-export const PHOTO_OFFICE_DOCUMENT_TYPE =
-  "Fotografías de Oficinas" satisfies DocumentType;
+export const PHOTO_DOCUMENT_TYPES = [
+  "Fotografías de Oficinas",
+  "FOTOGRAFÍAS DEL EXTERIOR",
+] as const satisfies readonly DocumentType[];
 
 const IMAGE_EXTENSIONS = [
   ".jpg",
@@ -21,7 +23,7 @@ const IMAGE_EXTENSIONS = [
 ] as const;
 
 export function documentAcceptsPhotoUpload(documentType: string): boolean {
-  return documentType === PHOTO_OFFICE_DOCUMENT_TYPE;
+  return (PHOTO_DOCUMENT_TYPES as readonly string[]).includes(documentType);
 }
 
 export function isImageUploadFile(file: File): boolean {
@@ -66,7 +68,7 @@ async function zipImageFiles(files: File[]): Promise<File> {
   });
 
   const copy = new Uint8Array(zipBytes);
-  return new File([copy], "fotografias-oficinas.zip", {
+  return new File([copy], "fotografias-expediente.zip", {
     type: "application/zip",
   });
 }

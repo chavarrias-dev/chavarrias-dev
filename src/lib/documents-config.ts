@@ -12,6 +12,9 @@ export const DOCUMENT_TYPES = [
   "Fotografías de Oficinas",
   "Acuse de Adición a Patente",
   "Carta Encomienda",
+  "Acuse de recibo de la última declaración anual presentada ante el SAT",
+  "T-MEC",
+  "FOTOGRAFÍAS DEL EXTERIOR",
 ] as const;
 
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];

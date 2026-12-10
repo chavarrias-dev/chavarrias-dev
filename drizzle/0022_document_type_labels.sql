@@ -25,7 +25,10 @@ VALUES
 	('Captura Estatus Domicilio SAT', 'Captura Estatus Domicilio SAT'),
 	('Fotografías de Oficinas', 'Fotografías de Oficinas'),
 	('Acuse de Adición a Patente', 'Acuse de Adición a Patente'),
-	('Carta Encomienda', 'Carta Encomienda')
+	('Carta Encomienda', 'Carta Encomienda'),
+	('Acuse de recibo de la última declaración anual presentada ante el SAT', 'Acuse de recibo de la última declaración anual presentada ante el SAT'),
+	('T-MEC', 'T-MEC'),
+	('FOTOGRAFÍAS DEL EXTERIOR', 'FOTOGRAFÍAS DEL EXTERIOR')
 ON CONFLICT ("document_type") DO NOTHING;
 --> statement-breakpoint
 ALTER TABLE "document_type_labels" ENABLE ROW LEVEL SECURITY;
