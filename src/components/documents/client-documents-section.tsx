@@ -7,6 +7,8 @@ import { DocumentStatusBadge } from "@/components/documents/document-status-badg
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
 import {
   documentAcceptsPhotoUpload,
+  expedientePhotoAcceptAttr,
+  expedienteUploadButtonLabel,
   prepareExpedienteUploadFile,
 } from "@/lib/expediente-upload";
 import { uploadArchiveFromBrowser } from "@/lib/upload-archive-client";
@@ -183,7 +185,9 @@ export function ClientDocumentsSection({
     setPendingUploadType(documentType);
     const input = fileInputRef.current;
     if (input) {
-      input.multiple = documentAcceptsPhotoUpload(documentType);
+      const isPhotos = documentAcceptsPhotoUpload(documentType);
+      input.multiple = isPhotos;
+      input.accept = isPhotos ? expedientePhotoAcceptAttr() : ".pdf,.zip,application/pdf,application/zip";
       input.click();
     }
   };
@@ -236,7 +240,12 @@ export function ClientDocumentsSection({
           documents.find((row) => row.documentType === documentType)
             ?.displayName ||
           documentType;
-        setSuccessMessage(`Archivo de "${label}" subido correctamente.`);
+        const isPhotos = documentAcceptsPhotoUpload(documentType);
+        setSuccessMessage(
+          isPhotos
+            ? `Fotos de "${label}" guardadas en el expediente.`
+            : `Archivo de "${label}" subido correctamente.`,
+        );
         router.refresh();
       } else {
         setErrorMessage(result.error);
@@ -418,7 +427,10 @@ export function ClientDocumentsSection({
                     </td>
                     <td className="px-4 py-3">
                       {row.archivoUrl ? (
-                        <ArchiveFileLink href={row.archivoUrl} />
+                        <ArchiveFileLink
+                          href={row.archivoUrl}
+                          photos={documentAcceptsPhotoUpload(row.documentType)}
+                        />
                       ) : (
                         <span className="text-slate-400">—</span>
                       )}
@@ -432,7 +444,10 @@ export function ClientDocumentsSection({
                             disabled={isUploading}
                             className="inline-flex h-8 items-center justify-center rounded-lg border border-[#227DE8] bg-white px-2.5 text-xs font-medium text-[#227DE8] transition hover:bg-[#227DE8]/5 disabled:cursor-not-allowed disabled:opacity-60"
                           >
-                            {isUploading ? "Subiendo…" : "Subir"}
+                            {expedienteUploadButtonLabel(
+                              row.documentType,
+                              isUploading,
+                            )}
                           </button>
                           {isStaff ? (
                             <button

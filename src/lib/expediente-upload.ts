@@ -73,11 +73,24 @@ async function zipImageFiles(files: File[]): Promise<File> {
   });
 }
 
+export function expedientePhotoAcceptAttr(): string {
+  return "image/*,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif,.zip,application/zip";
+}
+
 export function expedienteUploadHint(documentType: string): string {
   if (documentAcceptsPhotoUpload(documentType)) {
-    return "Fotos (JPG, PNG, etc.), PDF o ZIP. Puedes elegir varias fotos; se comprimen en un ZIP.";
+    return "Sube una o varias fotos (JPG, PNG, HEIC…). Se guardan en el expediente como ZIP.";
   }
   return "PDF (25 MB) o ZIP (100 MB). Si no ves tu archivo, elige «Todos los archivos».";
+}
+
+export function expedienteUploadButtonLabel(
+  documentType: string,
+  loading = false,
+): string {
+  if (loading) return "Subiendo…";
+  if (documentAcceptsPhotoUpload(documentType)) return "Subir fotos";
+  return "Subir archivo";
 }
 
 export async function prepareExpedienteUploadFile(
@@ -92,35 +105,43 @@ export async function prepareExpedienteUploadFile(
 
   if (files.length === 1) {
     const single = files[0]!;
-    const validated = validateArchiveFile(single);
-    if (validated.ok) {
-      return { ok: true, file: single, kind: validated.kind };
-    }
 
-    if (documentAcceptsPhotoUpload(documentType) && isImageUploadFile(single)) {
-      if (single.size > ARCHIVE_ZIP_MAX_BYTES) {
-        return {
-          ok: false,
-          error: `La foto supera el límite de ${ARCHIVE_ZIP_MAX_BYTES / (1024 * 1024)} MB`,
-        };
-      }
-      try {
-        const zipped = await zipImageFiles([single]);
-        return { ok: true, file: zipped, kind: "zip" };
-      } catch (error) {
-        return {
-          ok: false,
-          error: error instanceof Error ? error.message : "No se pudo comprimir",
-        };
-      }
-    }
-
+    // Photo slots: prefer images (zipped for storage) or an existing ZIP of photos.
     if (documentAcceptsPhotoUpload(documentType)) {
+      if (isImageUploadFile(single)) {
+        if (single.size > ARCHIVE_ZIP_MAX_BYTES) {
+          return {
+            ok: false,
+            error: `La foto supera el límite de ${ARCHIVE_ZIP_MAX_BYTES / (1024 * 1024)} MB`,
+          };
+        }
+        try {
+          const zipped = await zipImageFiles([single]);
+          return { ok: true, file: zipped, kind: "zip" };
+        } catch (error) {
+          return {
+            ok: false,
+            error:
+              error instanceof Error ? error.message : "No se pudo comprimir",
+          };
+        }
+      }
+
+      const validated = validateArchiveFile(single);
+      if (validated.ok && validated.kind === "zip") {
+        return { ok: true, file: single, kind: "zip" };
+      }
+
       return {
         ok: false,
         error:
-          "Formato no válido. Usa fotos (JPG, PNG), un PDF o un ZIP con las imágenes.",
+          "En este documento solo se aceptan fotos (JPG, PNG, HEIC…) o un ZIP con imágenes.",
       };
+    }
+
+    const validated = validateArchiveFile(single);
+    if (validated.ok) {
+      return { ok: true, file: single, kind: validated.kind };
     }
 
     return { ok: false, error: validated.error ?? ARCHIVE_FILE_ERROR };

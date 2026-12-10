@@ -7,12 +7,15 @@ import {
 type ArchiveFileLinkProps = {
   href: string;
   current?: boolean;
+  /** When true, labels the ZIP as photos from the expediente. */
+  photos?: boolean;
   className?: string;
 };
 
 function linkLabel(
   href: string,
   current: boolean,
+  photos: boolean,
 ): { label: string; emoji: string; download?: string } {
   const path = href.split("?")[0]?.split("#")[0] ?? href;
   const pedimentoKind = pedimentoArchiveKindFromFilename(path);
@@ -25,6 +28,13 @@ function linkLabel(
     };
   }
   if (pedimentoKind === "zip" || isZipUrl(href)) {
+    if (photos) {
+      return {
+        label: current ? "Descargar fotos actuales" : "Ver fotos",
+        emoji: "📷",
+        download: pedimentoArchiveDownloadNameFromUrl(href),
+      };
+    }
     return {
       label: current ? "Descargar ZIP actual" : "Descargar ZIP",
       emoji: "🗜️",
@@ -40,9 +50,10 @@ function linkLabel(
 export function ArchiveFileLink({
   href,
   current = false,
+  photos = false,
   className = "inline-flex items-center gap-1.5 font-medium text-[#227DE8] underline-offset-2 hover:underline",
 }: ArchiveFileLinkProps) {
-  const meta = linkLabel(href, current);
+  const meta = linkLabel(href, current, photos);
 
   return (
     <a

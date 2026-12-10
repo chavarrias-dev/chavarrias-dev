@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   documentAcceptsPhotoUpload,
+  expedientePhotoAcceptAttr,
   expedienteUploadHint,
   prepareExpedienteUploadFile,
 } from "@/lib/expediente-upload";
@@ -55,14 +56,18 @@ export function DocumentFileInput({
         event.preventDefault();
         event.stopPropagation();
         if (required && !urlRef.current && !errorRef.current) {
-          setError("Debes seleccionar un archivo PDF o ZIP");
+          setError(
+            documentAcceptsPhotoUpload(documentType)
+              ? "Debes seleccionar al menos una foto"
+              : "Debes seleccionar un archivo PDF o ZIP",
+          );
         }
       }
     };
 
     form.addEventListener("submit", onSubmit, true);
     return () => form.removeEventListener("submit", onSubmit, true);
-  }, [required]);
+  }, [required, documentType]);
 
   async function onChange(files: FileList | null) {
     setError(null);
@@ -106,8 +111,8 @@ export function DocumentFileInput({
         multiple={documentAcceptsPhotoUpload(documentType)}
         accept={
           documentAcceptsPhotoUpload(documentType)
-            ? "image/*,.pdf,.zip,application/zip,application/pdf"
-            : undefined
+            ? expedientePhotoAcceptAttr()
+            : ".pdf,.zip,application/pdf,application/zip"
         }
         className={inputClass}
         onChange={(event) => {
