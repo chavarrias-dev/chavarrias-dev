@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { ComprobantePreview } from "@/components/facturas/comprobante-preview";
 import { EditFacturaForm } from "@/components/facturas/edit-factura-form";
 import { ModalShell } from "@/components/ui/modal-shell";
 import { loadFacturaForEdit } from "../../../app/dashboard/facturas/actions";
@@ -13,10 +14,15 @@ type EditPayload = Extract<
 
 type EditFacturaModalProps = {
   facturaId: string | null;
+  comprobanteUrl?: string | null;
   onClose: () => void;
 };
 
-export function EditFacturaModal({ facturaId, onClose }: EditFacturaModalProps) {
+export function EditFacturaModal({
+  facturaId,
+  comprobanteUrl = null,
+  onClose,
+}: EditFacturaModalProps) {
   const [payload, setPayload] = useState<EditPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -55,7 +61,7 @@ export function EditFacturaModal({ facturaId, onClose }: EditFacturaModalProps) 
       onClose={onClose}
       align="center"
       overlayClassName="bg-slate-900/40 backdrop-blur-[1px]"
-      panelClassName="font-poppins flex max-h-[min(92vh,880px)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+      panelClassName={`font-poppins flex max-h-[min(92vh,920px)] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl ${comprobanteUrl ? "max-w-6xl" : "max-w-4xl"}`}
     >
       <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
         <div className="min-w-0">
@@ -91,14 +97,30 @@ export function EditFacturaModal({ facturaId, onClose }: EditFacturaModalProps) 
             {error}
           </p>
         ) : payload ? (
-          <EditFacturaForm
-            key={payload.factura.id}
-            factura={payload.factura}
-            clients={payload.clients}
-            canAssignPaymentStatus={payload.canAssignPaymentStatus}
-            popup
-            onCancel={onClose}
-          />
+          <div
+            className={
+              comprobanteUrl
+                ? "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]"
+                : undefined
+            }
+          >
+            <EditFacturaForm
+              key={payload.factura.id}
+              factura={payload.factura}
+              clients={payload.clients}
+              canAssignPaymentStatus={payload.canAssignPaymentStatus}
+              popup
+              onCancel={onClose}
+            />
+            {comprobanteUrl ? (
+              <aside className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <p className="mb-3 text-sm font-medium text-slate-800">
+                  Comprobante de pago
+                </p>
+                <ComprobantePreview url={comprobanteUrl} compact />
+              </aside>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </ModalShell>

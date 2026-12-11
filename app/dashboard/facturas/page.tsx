@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MxDateInput } from "@/components/forms/mx-date-input";
 import { FacturasClientEstadoDeCuentaLink } from "@/components/facturas/facturas-client-estado-de-cuenta-link";
+import { AgregarComprobantePagoButton } from "@/components/facturas/agregar-comprobante-pago-button";
 import { ComplementosPagoSection } from "@/components/facturas/complementos-pago-section";
 import { FacturasListTable } from "@/components/facturas/facturas-list-table";
 import { fetchClientByIdWithSpreadsheetFallback } from "@/lib/client-google-spreadsheet-db";
@@ -205,12 +206,23 @@ export default async function FacturasListPage({ searchParams }: PageProps) {
           </p>
         </div>
         {isStaff ? (
-          <Link
-            href="/dashboard/facturas/new"
-            className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#227DE8] px-4 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-[#1a6ed4] hover:shadow sm:w-auto"
-          >
-            Nueva factura
-          </Link>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <AgregarComprobantePagoButton
+              assignableFacturas={assignableFacturas}
+              clients={clientsList.map((client) => ({
+                id: client.id,
+                fullName: client.full_name,
+              }))}
+              records={complementoResult.records}
+              initialClienteId={clienteFilter}
+            />
+            <Link
+              href="/dashboard/facturas/new"
+              className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#227DE8] px-4 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-[#1a6ed4] hover:shadow sm:w-auto"
+            >
+              Nueva factura
+            </Link>
+          </div>
         ) : null}
       </div>
 

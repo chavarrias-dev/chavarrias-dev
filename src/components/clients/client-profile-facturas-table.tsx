@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
+import { AgregarComprobantePagoButton } from "@/components/facturas/agregar-comprobante-pago-button";
 import { EditFacturaModal } from "@/components/facturas/edit-factura-modal";
 import { ComprobanteArchivoLink } from "@/components/facturas/comprobante-archivo-link";
 import { DeleteFacturaForm } from "@/components/facturas/delete-factura-form";
 import { FacturaPaymentStatusSelect } from "@/components/facturas/factura-payment-status-select";
 import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
+import type { ComplementoPagoRecord } from "@/lib/complemento-pago";
 import { formatShortDate } from "@/lib/format-short-date";
 
 export type ClientProfileFacturaRow = {
@@ -27,6 +29,7 @@ type ClientProfileFacturasTableProps = {
   isStaff: boolean;
   isAdmin?: boolean;
   embedded?: boolean;
+  comprobanteRecords?: ComplementoPagoRecord[];
 };
 
 const sectionShell =
@@ -38,9 +41,19 @@ export function ClientProfileFacturasTable({
   isStaff,
   isAdmin = false,
   embedded = false,
+  comprobanteRecords = [],
 }: ClientProfileFacturasTableProps) {
   const [editingFacturaId, setEditingFacturaId] = useState<string | null>(null);
   const actionsColSpan = isStaff ? 7 : 6;
+  const comprobanteFacturas = facturas.map((factura) => ({
+    id: factura.id,
+    numeroFactura: factura.numero_factura,
+    fecha: factura.fecha,
+    monto: factura.monto,
+    clienteId: clientId,
+  }));
+  const comprobanteButtonClass =
+    "inline-flex h-9 items-center justify-center rounded-lg border border-[#227DE8] bg-white px-3 text-sm font-medium text-[#227DE8] hover:bg-[#227DE8]/5";
 
   return (
     <section className={embedded ? undefined : "mb-10"}>
@@ -50,16 +63,32 @@ export function ClientProfileFacturasTable({
             Facturas
           </h2>
           {isStaff ? (
-            <Link
-              href={`/dashboard/facturas/new?cliente_id=${encodeURIComponent(clientId)}`}
-              className="text-sm font-medium text-[#227DE8] underline-offset-2 hover:underline"
-            >
-              + Nueva factura
-            </Link>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <AgregarComprobantePagoButton
+                assignableFacturas={comprobanteFacturas}
+                clients={[]}
+                records={comprobanteRecords}
+                lockedClienteId={clientId}
+                className={comprobanteButtonClass}
+              />
+              <Link
+                href={`/dashboard/facturas/new?cliente_id=${encodeURIComponent(clientId)}`}
+                className="text-sm font-medium text-[#227DE8] underline-offset-2 hover:underline"
+              >
+                + Nueva factura
+              </Link>
+            </div>
           ) : null}
         </div>
       ) : isStaff ? (
-        <div className="mb-4 flex justify-end">
+        <div className="mb-4 flex flex-col items-stretch justify-end gap-2 sm:flex-row sm:items-center">
+          <AgregarComprobantePagoButton
+            assignableFacturas={comprobanteFacturas}
+            clients={[]}
+            records={comprobanteRecords}
+            lockedClienteId={clientId}
+            className={comprobanteButtonClass}
+          />
           <Link
             href={`/dashboard/facturas/new?cliente_id=${encodeURIComponent(clientId)}`}
             className="text-sm font-medium text-[#227DE8] underline-offset-2 hover:underline"
@@ -169,6 +198,10 @@ export function ClientProfileFacturasTable({
       {isStaff ? (
         <EditFacturaModal
           facturaId={editingFacturaId}
+          comprobanteUrl={
+            facturas.find((factura) => factura.id === editingFacturaId)
+              ?.complemento_archivo_url ?? null
+          }
           onClose={() => setEditingFacturaId(null)}
         />
       ) : null}

@@ -99,44 +99,46 @@ export function EditFacturaForm({
         <FacturaFormPendingOverlay message="Guardando y enviando…" />
         <input type="hidden" name="factura_id" value={factura.id} />
 
-        <div>
-          <label
-            htmlFor="cliente_id"
-            className="mb-1.5 block text-sm font-medium text-slate-700"
-          >
-            Cliente <span className="text-red-600">*</span>
-          </label>
-          <select
-            id="cliente_id"
-            name="cliente_id"
-            required
-            className={fieldClass}
-            defaultValue={factura.cliente_id}
-          >
-            {clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.full_name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <div className={popup ? "grid gap-5 sm:grid-cols-2" : "space-y-5"}>
+          <div>
+            <label
+              htmlFor="cliente_id"
+              className="mb-1.5 block text-sm font-medium text-slate-700"
+            >
+              Cliente <span className="text-red-600">*</span>
+            </label>
+            <select
+              id="cliente_id"
+              name="cliente_id"
+              required
+              className={fieldClass}
+              defaultValue={factura.cliente_id}
+            >
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.full_name}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div>
-          <label
-            htmlFor="numero_factura"
-            className="mb-1.5 block text-sm font-medium text-slate-700"
-          >
-            Número de factura <span className="text-red-600">*</span>
-          </label>
-          <input
-            id="numero_factura"
-            name="numero_factura"
-            type="text"
-            required
-            defaultValue={factura.numero_factura}
-            className={fieldClass}
-            placeholder="Ej. A-1234"
-          />
+          <div>
+            <label
+              htmlFor="numero_factura"
+              className="mb-1.5 block text-sm font-medium text-slate-700"
+            >
+              Número de factura <span className="text-red-600">*</span>
+            </label>
+            <input
+              id="numero_factura"
+              name="numero_factura"
+              type="text"
+              required
+              defaultValue={factura.numero_factura}
+              className={fieldClass}
+              placeholder="Ej. A-1234"
+            />
+          </div>
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">

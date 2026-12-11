@@ -447,6 +447,7 @@ export default async function ClientProfilePage({
                   isStaff={isStaff}
                   isAdmin={isAdmin}
                   embedded
+                  comprobanteRecords={complementoResult.records}
                 />
               </>
             ),

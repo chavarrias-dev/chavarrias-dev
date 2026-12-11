@@ -347,6 +347,10 @@ export function FacturasListTable({
       {isStaff ? (
         <EditFacturaModal
           facturaId={editingFacturaId}
+          comprobanteUrl={
+            rows.find((row) => row.id === editingFacturaId)
+              ?.complemento_archivo_url ?? null
+          }
           onClose={() => setEditingFacturaId(null)}
         />
       ) : null}
