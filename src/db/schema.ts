@@ -67,6 +67,27 @@ export const facturas = pgTable("facturas", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+/** Comprobante de pago (foto o PDF) que cubre de 1 a 3 facturas. */
+export const complementosPago = pgTable("complementos_pago", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  clienteId: uuid("cliente_id")
+    .notNull()
+    .references(() => clients.id, { onDelete: "cascade" }),
+  fechaPago: date("fecha_pago", { mode: "string" }).notNull(),
+  archivoUrl: text("archivo_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+/** Una factura queda enlazada a un solo comprobante de pago. */
+export const complementoPagoFacturas = pgTable("complemento_pago_facturas", {
+  facturaId: uuid("factura_id")
+    .primaryKey()
+    .references(() => facturas.id, { onDelete: "cascade" }),
+  complementoId: uuid("complemento_id")
+    .notNull()
+    .references(() => complementosPago.id, { onDelete: "cascade" }),
+});
+
 export const pedimentos = pgTable("pedimentos", {
   id: uuid("id").primaryKey().defaultRandom(),
   numeroPedimento: text("numero_pedimento").notNull(),

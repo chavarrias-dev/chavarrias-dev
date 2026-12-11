@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ClientEstadoDeCuentaLink } from "@/components/clients/client-estado-de-cuenta-link";
 import { ClientGoogleSheetPanel } from "@/components/clients/client-google-sheet-panel";
 import { ClientProfileFacturasTable } from "@/components/clients/client-profile-facturas-table";
+import { ComplementosPagoSection } from "@/components/facturas/complementos-pago-section";
 import { ClientProfilePedimentosTable } from "@/components/clients/client-profile-pedimentos-table";
 import {
   ClientProfileTabs,
@@ -28,6 +29,11 @@ import {
   resolveOwnClientId,
 } from "@/lib/client-own-record";
 import { fetchClientByIdWithSpreadsheetFallback } from "@/lib/client-google-spreadsheet-db";
+import {
+  complementoPorFactura,
+  fetchComplementosPago,
+  mapComplementoFactura,
+} from "@/lib/complemento-pago";
 import { formatShortDate } from "@/lib/format-short-date";
 import { getUserRole } from "@/lib/supabase/profile-role";
 import {
@@ -57,6 +63,8 @@ type FacturaRow = {
   fecha: string;
   monto: string;
   estado_pago: string | null;
+  complemento_fecha_pago?: string | null;
+  complemento_archivo_url?: string | null;
   archivo_url: string | null;
 };
 
@@ -153,8 +161,12 @@ export default async function ClientProfilePage({
 
   await recalculateDocumentStatuses(supabase);
 
-  const [{ data: facturasData }, { data: pedimentosData }, { data: documentsData }] =
-    await Promise.all([
+  const [
+    { data: facturasData },
+    { data: pedimentosData },
+    { data: documentsData },
+    complementoResult,
+  ] = await Promise.all([
       supabase
         .from("facturas")
         .select("id, numero_factura, fecha, monto, estado_pago, archivo_url")
@@ -171,9 +183,15 @@ export default async function ClientProfilePage({
           "id, document_type, archivo_url, fecha_vencimiento, fecha_subida, sin_vencimiento, valido_manualmente, notas, status",
         )
         .eq("client_id", id),
+      fetchComplementosPago(supabase, id),
     ]);
 
-  const facturas = (facturasData ?? []) as FacturaRow[];
+  const porFactura = complementoPorFactura(complementoResult.records);
+  const facturas = ((facturasData ?? []) as FacturaRow[]).map((factura) => ({
+    ...factura,
+    complemento_fecha_pago: porFactura[factura.id]?.fechaPago ?? null,
+    complemento_archivo_url: porFactura[factura.id]?.archivoUrl ?? null,
+  }));
   const pedimentos = (pedimentosData ?? []) as PedimentoRow[];
   const documentLabels = await getDocumentTypeLabels(supabase);
   const documentsByType = new Map(
@@ -403,13 +421,34 @@ export default async function ClientProfilePage({
               />
             ),
             facturas: (
-              <ClientProfileFacturasTable
-                clientId={id}
-                facturas={facturas}
-                isStaff={isStaff}
-                isAdmin={isAdmin}
-                embedded
-              />
+              <>
+                <ComplementosPagoSection
+                  records={complementoResult.records}
+                  assignableFacturas={facturas.map((factura) =>
+                    mapComplementoFactura({
+                      id: factura.id,
+                      numero_factura: factura.numero_factura,
+                      fecha: factura.fecha,
+                      monto: factura.monto,
+                      cliente_id: id,
+                    }),
+                  )}
+                  clients={[
+                    { id: client.id, fullName: client.full_name },
+                  ]}
+                  clientNames={{ [client.id]: client.full_name }}
+                  isStaff={isStaff}
+                  lockedClienteId={id}
+                  loadError={complementoResult.error}
+                />
+                <ClientProfileFacturasTable
+                  clientId={id}
+                  facturas={facturas}
+                  isStaff={isStaff}
+                  isAdmin={isAdmin}
+                  embedded
+                />
+              </>
             ),
             pedimentos: (
               <ClientProfilePedimentosTable

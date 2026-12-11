@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
+import { ComprobanteArchivoLink } from "@/components/facturas/comprobante-archivo-link";
 import { DeleteFacturaForm } from "@/components/facturas/delete-factura-form";
 import { FacturaPaymentStatusSelect } from "@/components/facturas/factura-payment-status-select";
 import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
@@ -13,6 +14,8 @@ export type ClientProfileFacturaRow = {
   fecha: string;
   monto: string;
   estado_pago?: string | null;
+  complemento_fecha_pago?: string | null;
+  complemento_archivo_url?: string | null;
   archivo_url: string | null;
 };
 
@@ -34,7 +37,7 @@ export function ClientProfileFacturasTable({
   isAdmin = false,
   embedded = false,
 }: ClientProfileFacturasTableProps) {
-  const actionsColSpan = isStaff ? 6 : 5;
+  const actionsColSpan = isStaff ? 7 : 6;
 
   return (
     <section className={embedded ? undefined : "mb-10"}>
@@ -65,13 +68,16 @@ export function ClientProfileFacturasTable({
 
       <div className={sectionShell}>
         <div className={DASHBOARD_TABLE_SCROLL_CLASS}>
-          <table className="w-full min-w-[640px] text-left text-sm sm:min-w-[720px]">
+          <table className="w-full min-w-[760px] text-left text-sm sm:min-w-[860px]">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80">
                 <th className="px-4 py-3 font-medium text-slate-700">Número</th>
                 <th className="px-4 py-3 font-medium text-slate-700">Fecha</th>
                 <th className="px-4 py-3 font-medium text-slate-700">Monto</th>
                 <th className="px-4 py-3 font-medium text-slate-700">Estado</th>
+                <th className="px-4 py-3 font-medium text-slate-700">
+                  Comprobante de pago
+                </th>
                 <th className="px-4 py-3 font-medium text-slate-700">Archivo</th>
                 {isStaff ? (
                   <th className="px-4 py-3 font-medium text-slate-700"> </th>
@@ -112,6 +118,20 @@ export function ClientProfileFacturasTable({
                         status={f.estado_pago}
                         canEdit={isAdmin}
                       />
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">
+                      {f.complemento_fecha_pago ? (
+                        <div className="flex flex-col items-start gap-1">
+                          <span>{formatShortDate(f.complemento_fecha_pago)}</span>
+                          {f.complemento_archivo_url ? (
+                            <ComprobanteArchivoLink
+                              href={f.complemento_archivo_url}
+                            />
+                          ) : null}
+                        </div>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       {f.archivo_url ? (

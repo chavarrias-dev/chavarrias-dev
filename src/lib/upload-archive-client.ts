@@ -18,6 +18,12 @@ import {
   validatePedimentoArchiveFile,
   verifyPedimentoArchiveFileMagic,
 } from "@/lib/pedimento-archive";
+import {
+  COMPROBANTE_PAGO_MAX_BYTES,
+  comprobanteContentType,
+  comprobanteExtensionFromFile,
+  comprobanteStoragePath,
+} from "@/lib/comprobante-pago-file";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { CRM_DOCUMENTS_BUCKET } from "@/lib/supabase-storage";
 
@@ -182,6 +188,52 @@ export async function uploadCrmAttachmentFromBrowser(
   }
 
   const supabase = createSupabaseBrowserClient();
+  const { data } = supabase.storage
+    .from(CRM_DOCUMENTS_BUCKET)
+    .getPublicUrl(objectPath);
+
+  return { ok: true, url: data.publicUrl };
+}
+
+/** Comprobante de pago: una foto o un PDF. */
+export async function uploadComprobantePagoFromBrowser(
+  file: File,
+  comprobanteId: string,
+  onProgress?: UploadProgressCallback,
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const ext = comprobanteExtensionFromFile(file);
+  if (!ext) {
+    return { ok: false, error: "El comprobante debe ser una foto o un PDF" };
+  }
+  if (file.size > COMPROBANTE_PAGO_MAX_BYTES) {
+    return { ok: false, error: "El comprobante supera el límite de 25 MB" };
+  }
+
+  const supabase = createSupabaseBrowserClient();
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const userId = session?.user.id;
+  if (!userId) {
+    return { ok: false, error: "Sesión no válida. Vuelve a iniciar sesión." };
+  }
+
+  const objectPath = comprobanteStoragePath(userId, comprobanteId, ext);
+
+  try {
+    onProgress?.(0);
+    await uploadFileWithProgress(
+      file,
+      objectPath,
+      comprobanteContentType(ext),
+      onProgress,
+    );
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Error al subir el archivo";
+    return { ok: false, error: message };
+  }
+
   const { data } = supabase.storage
     .from(CRM_DOCUMENTS_BUCKET)
     .getPublicUrl(objectPath);

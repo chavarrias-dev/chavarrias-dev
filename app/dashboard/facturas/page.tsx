@@ -1,8 +1,14 @@
 import Link from "next/link";
 import { MxDateInput } from "@/components/forms/mx-date-input";
 import { FacturasClientEstadoDeCuentaLink } from "@/components/facturas/facturas-client-estado-de-cuenta-link";
+import { ComplementosPagoSection } from "@/components/facturas/complementos-pago-section";
 import { FacturasListTable } from "@/components/facturas/facturas-list-table";
 import { fetchClientByIdWithSpreadsheetFallback } from "@/lib/client-google-spreadsheet-db";
+import {
+  complementoPorFactura,
+  fetchComplementosPago,
+  mapComplementoFactura,
+} from "@/lib/complemento-pago";
 import { normalizeFormDateToIso } from "@/lib/mx-date";
 import { getUserRole } from "@/lib/supabase/profile-role";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -18,6 +24,8 @@ type FacturaRow = {
   monto: string;
   cliente_id: string;
   estado_pago: string | null;
+  complemento_fecha_pago?: string | null;
+  complemento_archivo_url?: string | null;
   archivo_url: string | null;
   notas: string | null;
   correos_adicionales: string | null;
@@ -154,7 +162,38 @@ export default async function FacturasListPage({ searchParams }: PageProps) {
     }
   }
 
-  const rows = (facturas ?? []) as FacturaRow[];
+  const canSeeComplementos = isStaff || Boolean(clienteIdForCliente);
+  const complementoScope = isStaff ? clienteFilter || null : clienteIdForCliente;
+  const complementoResult = canSeeComplementos
+    ? await fetchComplementosPago(supabase, complementoScope)
+    : { records: [], error: null };
+
+  const needsAssignableFacturas = Boolean(
+    numeroFilter || fechaDesde || fechaHasta,
+  );
+  let assignableSource = (facturas ?? []) as FacturaRow[];
+  if (needsAssignableFacturas && canSeeComplementos) {
+    let assignableQuery = supabase
+      .from("facturas")
+      .select("id, numero_factura, fecha, monto, cliente_id");
+    if (complementoScope) {
+      assignableQuery = assignableQuery.eq("cliente_id", complementoScope);
+    }
+    const assignableResult = await assignableQuery;
+    if (!assignableResult.error && assignableResult.data) {
+      assignableSource = assignableResult.data as FacturaRow[];
+    }
+  }
+
+  const porFactura = complementoPorFactura(complementoResult.records);
+  const rows = ((facturas ?? []) as FacturaRow[]).map((row) => ({
+    ...row,
+    complemento_fecha_pago: porFactura[row.id]?.fechaPago ?? null,
+    complemento_archivo_url: porFactura[row.id]?.archivoUrl ?? null,
+  }));
+  const assignableFacturas = assignableSource.map((row) =>
+    mapComplementoFactura(row),
+  );
 
   return (
     <main className={DASHBOARD_PAGE_MAIN_CLASS}>
@@ -293,6 +332,21 @@ export default async function FacturasListPage({ searchParams }: PageProps) {
         <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           No se pudo cargar la lista: {error.message}
         </p>
+      ) : null}
+
+      {canSeeComplementos ? (
+        <ComplementosPagoSection
+          records={complementoResult.records}
+          assignableFacturas={assignableFacturas}
+          clients={clientsList.map((client) => ({
+            id: client.id,
+            fullName: client.full_name,
+          }))}
+          clientNames={clientNames}
+          isStaff={isStaff}
+          initialClienteId={clienteFilter}
+          loadError={complementoResult.error}
+        />
       ) : null}
 
       <FacturasListTable

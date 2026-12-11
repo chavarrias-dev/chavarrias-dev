@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { logActivity } from "@/lib/activity-log";
+import { removeEmptyComplementosPago } from "@/lib/complemento-pago";
 import {
   collectFacturaArchiveEntries,
   type FacturaArchiveEntry,
@@ -605,7 +606,7 @@ export async function deleteFactura(formData: FormData) {
 
   const { data: row, error: fetchErr } = await supabase
     .from("facturas")
-    .select("id, archivo_url, numero_factura")
+    .select("id, archivo_url, numero_factura, cliente_id")
     .eq("id", id)
     .maybeSingle();
 
@@ -633,6 +634,11 @@ export async function deleteFactura(formData: FormData) {
     redirect(
       `/dashboard/facturas?error=${encodeURIComponent(delErr.message)}`,
     );
+  }
+
+  const clienteId = (row as { cliente_id?: string }).cliente_id;
+  if (clienteId) {
+    await removeEmptyComplementosPago(supabase, clienteId);
   }
 
   await logActivity(supabase, {

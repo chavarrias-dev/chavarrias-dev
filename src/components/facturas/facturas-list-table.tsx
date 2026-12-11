@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownAZ, ArrowUpAZ, Pencil } from "lucide-react";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
+import { ComprobanteArchivoLink } from "@/components/facturas/comprobante-archivo-link";
 import { DeleteFacturaForm } from "@/components/facturas/delete-factura-form";
 import { FacturaPaymentStatusSelect } from "@/components/facturas/factura-payment-status-select";
 import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
@@ -15,6 +16,8 @@ export type FacturasListRow = {
   monto: string;
   cliente_id: string;
   estado_pago?: string | null;
+  complemento_fecha_pago?: string | null;
+  complemento_archivo_url?: string | null;
   archivo_url: string | null;
   created_at: string | null;
 };
@@ -144,7 +147,7 @@ export function FacturasListTable({
     () => groupFacturasByMonth(rows, sortOrder),
     [rows, sortOrder],
   );
-  const colSpan = isStaff ? 8 : 7;
+  const colSpan = isStaff ? 9 : 8;
   const isNewestFirst = sortOrder === "desc";
 
   return (
@@ -175,7 +178,7 @@ export function FacturasListTable({
       </div>
 
       <div className={DASHBOARD_TABLE_SCROLL_CLASS}>
-        <table className="w-full min-w-[720px] text-left text-sm sm:min-w-[880px]">
+        <table className="w-full min-w-[820px] text-left text-sm sm:min-w-[980px]">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50/80">
               <th className="px-4 py-3 font-medium text-slate-700">Número</th>
@@ -183,6 +186,9 @@ export function FacturasListTable({
               <th className="px-4 py-3 font-medium text-slate-700">Cliente</th>
               <th className="px-4 py-3 font-medium text-slate-700">Monto</th>
               <th className="px-4 py-3 font-medium text-slate-700">Estado</th>
+              <th className="px-4 py-3 font-medium text-slate-700">
+                Comprobante de pago
+              </th>
               <th className="px-4 py-3 font-medium text-slate-700">Archivo</th>
               <th className="px-4 py-3 font-medium text-slate-700">Alta</th>
               {isStaff ? (
@@ -272,6 +278,28 @@ export function FacturasListTable({
                         status={f.estado_pago}
                         canEdit={isAdmin}
                       />
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">
+                      {f.complemento_fecha_pago ? (
+                        <div className="flex flex-col items-start gap-1">
+                          <span>
+                            {new Date(
+                              f.complemento_fecha_pago.slice(0, 10) + "T12:00:00",
+                            ).toLocaleDateString("es-MX", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </span>
+                          {f.complemento_archivo_url ? (
+                            <ComprobanteArchivoLink
+                              href={f.complemento_archivo_url}
+                            />
+                          ) : null}
+                        </div>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       {f.archivo_url ? (
