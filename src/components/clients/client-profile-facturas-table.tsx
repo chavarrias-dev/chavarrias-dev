@@ -154,15 +154,11 @@ export function ClientProfileFacturasTable({
                       />
                     </td>
                     <td className="px-4 py-3 text-slate-700">
-                      {f.complemento_fecha_pago ? (
-                        <div className="flex flex-col items-start gap-1">
-                          <span>{formatShortDate(f.complemento_fecha_pago)}</span>
-                          {f.complemento_archivo_url ? (
-                            <ComprobanteArchivoLink
-                              href={f.complemento_archivo_url}
-                            />
-                          ) : null}
-                        </div>
+                      {f.complemento_archivo_url ? (
+                        <ComprobanteArchivoLink
+                          href={f.complemento_archivo_url}
+                          label="Comprobante"
+                        />
                       ) : (
                         "—"
                       )}

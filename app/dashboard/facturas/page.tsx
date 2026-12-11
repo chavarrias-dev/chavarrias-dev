@@ -2,7 +2,6 @@ import Link from "next/link";
 import { MxDateInput } from "@/components/forms/mx-date-input";
 import { FacturasClientEstadoDeCuentaLink } from "@/components/facturas/facturas-client-estado-de-cuenta-link";
 import { AgregarComprobantePagoButton } from "@/components/facturas/agregar-comprobante-pago-button";
-import { ComplementosPagoSection } from "@/components/facturas/complementos-pago-section";
 import { FacturasListTable } from "@/components/facturas/facturas-list-table";
 import { fetchClientByIdWithSpreadsheetFallback } from "@/lib/client-google-spreadsheet-db";
 import {
@@ -344,21 +343,6 @@ export default async function FacturasListPage({ searchParams }: PageProps) {
         <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           No se pudo cargar la lista: {error.message}
         </p>
-      ) : null}
-
-      {canSeeComplementos ? (
-        <ComplementosPagoSection
-          records={complementoResult.records}
-          assignableFacturas={assignableFacturas}
-          clients={clientsList.map((client) => ({
-            id: client.id,
-            fullName: client.full_name,
-          }))}
-          clientNames={clientNames}
-          isStaff={isStaff}
-          initialClienteId={clienteFilter}
-          loadError={complementoResult.error}
-        />
       ) : null}
 
       <FacturasListTable

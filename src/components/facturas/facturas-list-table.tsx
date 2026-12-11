@@ -284,23 +284,11 @@ export function FacturasListTable({
                       />
                     </td>
                     <td className="px-4 py-3 text-slate-700">
-                      {f.complemento_fecha_pago ? (
-                        <div className="flex flex-col items-start gap-1">
-                          <span>
-                            {new Date(
-                              f.complemento_fecha_pago.slice(0, 10) + "T12:00:00",
-                            ).toLocaleDateString("es-MX", {
-                              day: "2-digit",
-                              month: "short",
-                              year: "numeric",
-                            })}
-                          </span>
-                          {f.complemento_archivo_url ? (
-                            <ComprobanteArchivoLink
-                              href={f.complemento_archivo_url}
-                            />
-                          ) : null}
-                        </div>
+                      {f.complemento_archivo_url ? (
+                        <ComprobanteArchivoLink
+                          href={f.complemento_archivo_url}
+                          label="Comprobante"
+                        />
                       ) : (
                         "—"
                       )}
