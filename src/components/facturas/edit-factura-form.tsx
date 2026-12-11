@@ -1,3 +1,6 @@
+"use client";
+
+import { useActionState } from "react";
 import Link from "next/link";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
 import { FacturaArchiveFilesInput } from "@/components/files/factura-archive-files-input";
@@ -13,6 +16,7 @@ import type { ClientOption } from "@/components/clients/types";
 import {
   resendFacturaEmail,
   updateFactura,
+  updateFacturaPopup,
 } from "../../../app/dashboard/facturas/actions";
 
 export type EditFacturaInitial = {
@@ -35,6 +39,9 @@ type EditFacturaFormProps = {
   noticeError?: boolean;
   /** Solo admin puede cambiar el estado de pago. */
   canAssignPaymentStatus?: boolean;
+  /** Edición dentro del popup del listado. */
+  popup?: boolean;
+  onCancel?: () => void;
 };
 
 const fieldClass =
@@ -59,28 +66,36 @@ export function EditFacturaForm({
   noticeMessage,
   noticeError,
   canAssignPaymentStatus = false,
+  popup = false,
+  onCancel,
 }: EditFacturaFormProps) {
+  const [popupState, popupAction] = useActionState(updateFacturaPopup, null);
   const fechaInput = formatDateForInput(factura.fecha);
   const montoInput = formatMontoForInput(factura.monto);
   const selectedClient =
     clients.find((client) => client.id === factura.cliente_id) ?? null;
   const clientEmail = selectedClient?.email?.trim() ?? "";
 
+  const shownError = popup ? popupState?.error : errorMessage;
+
   return (
-    <div className="mx-auto w-full max-w-xl">
-      <header className="mb-8">
-        <h1 className="text-2xl font-medium tracking-tight text-slate-900">
-          Editar factura
-        </h1>
-        <p className="mt-1.5 text-sm text-slate-500">
-          Actualiza los datos o reemplaza el PDF.
-        </p>
-      </header>
+    <div className={popup ? "w-full" : "mx-auto w-full max-w-xl"}>
+      {popup ? null : (
+        <header className="mb-8">
+          <h1 className="text-2xl font-medium tracking-tight text-slate-900">
+            Editar factura
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-500">
+            Actualiza los datos o reemplaza el PDF.
+          </p>
+        </header>
+      )}
 
       <form
-        action={updateFactura}
+        action={popup ? popupAction : updateFactura}
         className="space-y-5"
       >
+        {popup ? <input type="hidden" name="popup" value="1" /> : null}
         <FacturaFormPendingOverlay message="Guardando y enviando…" />
         <input type="hidden" name="factura_id" value={factura.id} />
 
@@ -225,12 +240,12 @@ export function EditFacturaForm({
           </p>
         ) : null}
 
-        {errorMessage ? (
+        {shownError ? (
           <p
             className="rounded-lg border border-red-200/80 bg-red-50/90 px-3.5 py-2.5 text-sm text-red-800"
             role="alert"
           >
-            {errorMessage}
+            {shownError}
           </p>
         ) : null}
 
@@ -252,12 +267,22 @@ export function EditFacturaForm({
         </label>
 
         <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap sm:justify-end">
-          <Link
-            href="/dashboard/facturas"
-            className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition-all duration-200 hover:bg-slate-50"
-          >
-            Cancelar
-          </Link>
+          {popup && onCancel ? (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition-all duration-200 hover:bg-slate-50"
+            >
+              Cancelar
+            </button>
+          ) : (
+            <Link
+              href="/dashboard/facturas"
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition-all duration-200 hover:bg-slate-50"
+            >
+              Cancelar
+            </Link>
+          )}
           <FacturaSubmitButton
             idleLabel="Guardar cambios"
             pendingLabel="Guardando…"

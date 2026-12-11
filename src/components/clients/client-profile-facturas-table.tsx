@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
+import { EditFacturaModal } from "@/components/facturas/edit-factura-modal";
 import { ComprobanteArchivoLink } from "@/components/facturas/comprobante-archivo-link";
 import { DeleteFacturaForm } from "@/components/facturas/delete-factura-form";
 import { FacturaPaymentStatusSelect } from "@/components/facturas/factura-payment-status-select";
@@ -37,6 +39,7 @@ export function ClientProfileFacturasTable({
   isAdmin = false,
   embedded = false,
 }: ClientProfileFacturasTableProps) {
+  const [editingFacturaId, setEditingFacturaId] = useState<string | null>(null);
   const actionsColSpan = isStaff ? 7 : 6;
 
   return (
@@ -74,7 +77,9 @@ export function ClientProfileFacturasTable({
                 <th className="px-4 py-3 font-medium text-slate-700">Número</th>
                 <th className="px-4 py-3 font-medium text-slate-700">Fecha</th>
                 <th className="px-4 py-3 font-medium text-slate-700">Monto</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Estado</th>
+                <th className="w-px whitespace-nowrap px-4 py-3 font-medium text-slate-700">
+                  Estado
+                </th>
                 <th className="px-4 py-3 font-medium text-slate-700">
                   Comprobante de pago
                 </th>
@@ -112,7 +117,7 @@ export function ClientProfileFacturasTable({
                         currency: "MXN",
                       })}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="w-px whitespace-nowrap px-4 py-3">
                       <FacturaPaymentStatusSelect
                         facturaId={f.id}
                         status={f.estado_pago}
@@ -143,12 +148,13 @@ export function ClientProfileFacturasTable({
                     {isStaff ? (
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/dashboard/facturas/${f.id}/edit`}
+                          <button
+                            type="button"
+                            onClick={() => setEditingFacturaId(f.id)}
                             className="font-medium text-[#227DE8] underline-offset-2 hover:underline"
                           >
                             Editar
-                          </Link>
+                          </button>
                           <DeleteFacturaForm facturaId={f.id} />
                         </div>
                       </td>
@@ -160,6 +166,12 @@ export function ClientProfileFacturasTable({
           </table>
         </div>
       </div>
+      {isStaff ? (
+        <EditFacturaModal
+          facturaId={editingFacturaId}
+          onClose={() => setEditingFacturaId(null)}
+        />
+      ) : null}
     </section>
   );
 }

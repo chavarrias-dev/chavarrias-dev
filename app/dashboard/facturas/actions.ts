@@ -13,6 +13,11 @@ import {
   recordCrmAttachmentPath,
 } from "@/lib/pedimento-archive";
 import { zipArchiveEntries } from "@/lib/factura-pdf-delivery";
+import {
+  applyFacturaEmailBodyTemplate,
+  buildFacturaEmailTemplateVars,
+} from "@/lib/factura-email-template-defaults";
+import { loadFacturaEmailTemplateSettings } from "@/lib/factura-email-settings";
 import { normalizeFormDateToIso } from "@/lib/mx-date";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { sendFacturaInvoiceEmail } from "@/lib/factura-email";
@@ -420,12 +425,35 @@ export async function resendFacturaEmail(formData: FormData) {
   );
 }
 
+function facturaEditError(message: string): Error {
+  const error = new Error(message);
+  (error as Error & { facturaEdit?: boolean }).facturaEdit = true;
+  return error;
+}
+
+function isFacturaEditError(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    (error as Error & { facturaEdit?: boolean }).facturaEdit === true
+  );
+}
+
 export async function updateFactura(formData: FormData) {
   const facturaId = formData.get("factura_id");
   if (typeof facturaId !== "string" || !facturaId.trim()) {
     redirect("/dashboard/facturas?error=Identificador%20invalido");
   }
   const id = facturaId.trim();
+  const popup = formData.get("popup") === "1";
+  const failEdit = (message: string): never => {
+    if (popup) {
+      throw facturaEditError(message);
+    }
+    redirect(
+      `/dashboard/facturas/${id}/edit?error=${encodeURIComponent(message)}`,
+    );
+    throw new Error(message);
+  };
 
   const numero = formData.get("numero_factura");
   const fecha = formData.get("fecha");
@@ -433,26 +461,18 @@ export async function updateFactura(formData: FormData) {
   const clienteId = formData.get("cliente_id");
 
   if (typeof numero !== "string" || !numero.trim()) {
-    redirect(
-      `/dashboard/facturas/${id}/edit?error=${encodeURIComponent("Número de factura requerido")}`,
-    );
+    return failEdit("Número de factura requerido");
   }
   const fechaIso = normalizeFormDateToIso(fecha);
   if (!fechaIso) {
-    redirect(
-      `/dashboard/facturas/${id}/edit?error=${encodeURIComponent("Fecha requerida")}`,
-    );
+    return failEdit("Fecha requerida");
   }
   const monto = parseMonto(montoRaw);
   if (!monto) {
-    redirect(
-      `/dashboard/facturas/${id}/edit?error=${encodeURIComponent("Monto inválido")}`,
-    );
+    return failEdit("Monto inválido");
   }
   if (typeof clienteId !== "string" || !clienteId.trim()) {
-    redirect(
-      `/dashboard/facturas/${id}/edit?error=${encodeURIComponent("Cliente requerido")}`,
-    );
+    return failEdit("Cliente requerido");
   }
 
   const supabase = await createSupabaseServerClient();
@@ -479,16 +499,13 @@ export async function updateFactura(formData: FormData) {
     storagePrefix: `facturas/${user.id}/`,
   });
   if (!collected.ok) {
-    redirect(
-      `/dashboard/facturas/${id}/edit?error=${encodeURIComponent(collected.error)}`,
-    );
+    return failEdit(collected.error);
   }
 
-  const correosAdicionales = parseCorreosAdicionalesField(formData, (message) => {
-    redirect(
-      `/dashboard/facturas/${id}/edit?error=${encodeURIComponent(message)}`,
-    );
-  });
+  const correosAdicionales = parseCorreosAdicionalesField(
+    formData,
+    (message): never => failEdit(message),
+  );
 
   const role = await getUserRole(supabase, user.id);
   const updatePayload: Record<string, unknown> = {
@@ -512,9 +529,7 @@ export async function updateFactura(formData: FormData) {
     .eq("id", id);
 
   if (updErr) {
-    redirect(
-      `/dashboard/facturas/${id}/edit?error=${encodeURIComponent(updErr.message)}`,
-    );
+    return failEdit(updErr.message);
   }
 
   const previousPath = storageObjectPathFromPublicUrl(
@@ -541,9 +556,7 @@ export async function updateFactura(formData: FormData) {
         zipError instanceof Error
           ? zipError.message
           : "Error al comprimir los archivos";
-      redirect(
-        `/dashboard/facturas/${id}/edit?error=${encodeURIComponent(message)}`,
-      );
+      return failEdit(message);
     }
   }
 
@@ -587,6 +600,163 @@ export async function updateFactura(formData: FormData) {
   redirect(
     `/dashboard/facturas?ok=${encodeURIComponent("Factura actualizada")}`,
   );
+}
+
+export type UpdateFacturaPopupState = { error: string } | null;
+
+export async function updateFacturaPopup(
+  _previous: UpdateFacturaPopupState,
+  formData: FormData,
+): Promise<UpdateFacturaPopupState> {
+  formData.set("popup", "1");
+  try {
+    await updateFactura(formData);
+  } catch (error) {
+    if (isFacturaEditError(error)) {
+      return { error: error.message };
+    }
+    throw error;
+  }
+  return null;
+}
+
+export async function loadFacturaForEdit(facturaId: string): Promise<
+  | {
+      ok: true;
+      factura: {
+        id: string;
+        cliente_id: string;
+        numero_factura: string;
+        fecha: string;
+        monto: string;
+        estado_pago: string | null;
+        notas: string | null;
+        correos_adicionales: string | null;
+        archivo_url: string | null;
+      };
+      clients: {
+        id: string;
+        full_name: string;
+        email: string | null;
+        company_name: string | null;
+        tipo_razon_social: string | null;
+      }[];
+      canAssignPaymentStatus: boolean;
+    }
+  | { ok: false; error: string }
+> {
+  const id = facturaId.trim();
+  if (!id) return { ok: false, error: "Factura inválida" };
+
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  const role = await getUserRole(supabase, user.id);
+  if (role !== "admin" && role !== "empleado") {
+    return { ok: false, error: "No puedes editar facturas" };
+  }
+
+  const { data: factura, error } = await supabase
+    .from("facturas")
+    .select(
+      "id, numero_factura, fecha, monto, cliente_id, estado_pago, archivo_url, notas, correos_adicionales",
+    )
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error || !factura) return { ok: false, error: "Factura no encontrada" };
+
+  const row = factura as {
+    id: string;
+    numero_factura: string;
+    fecha: string;
+    monto: string;
+    cliente_id: string;
+    estado_pago: string | null;
+    archivo_url: string | null;
+    notas: string | null;
+    correos_adicionales: string | null;
+  };
+
+  const [{ data: clientRows }, { data: linkedClient }, emailTemplateSettings] =
+    await Promise.all([
+      supabase
+        .from("clients")
+        .select("id, full_name, email, company_name, tipo_razon_social")
+        .order("full_name", { ascending: true }),
+      supabase
+        .from("clients")
+        .select("full_name, company_name, tipo_razon_social")
+        .eq("id", row.cliente_id)
+        .maybeSingle(),
+      loadFacturaEmailTemplateSettings(supabase),
+    ]);
+
+  let clients = (clientRows ?? []) as {
+    id: string;
+    full_name: string;
+    email: string | null;
+    company_name: string | null;
+    tipo_razon_social: string | null;
+  }[];
+
+  if (!clients.some((client) => client.id === row.cliente_id)) {
+    const { data: linked } = await supabase
+      .from("clients")
+      .select("id, full_name, email, company_name, tipo_razon_social")
+      .eq("id", row.cliente_id)
+      .maybeSingle();
+    if (linked) {
+      clients = [
+        linked as (typeof clients)[number],
+        ...clients,
+      ];
+    }
+  }
+
+  if (clients.length === 0) {
+    return { ok: false, error: "No hay clientes para asignar la factura" };
+  }
+
+  let emailBody = row.notas?.trim() ?? "";
+  if (!emailBody) {
+    const client = linkedClient as {
+      full_name?: string | null;
+      company_name?: string | null;
+      tipo_razon_social?: string | null;
+    } | null;
+    emailBody = applyFacturaEmailBodyTemplate(
+      emailTemplateSettings.bodyTemplate,
+      buildFacturaEmailTemplateVars({
+        recipientName: client?.full_name?.trim() ?? "Cliente",
+        companyName: client?.company_name,
+        tipoRazonSocial: client?.tipo_razon_social,
+        numeroFactura: row.numero_factura,
+        fechaIso: row.fecha,
+        monto: String(row.monto),
+      }),
+    );
+  }
+
+  return {
+    ok: true,
+    canAssignPaymentStatus: role === "admin",
+    clients,
+    factura: {
+      id: row.id,
+      cliente_id: row.cliente_id,
+      numero_factura: row.numero_factura,
+      fecha: row.fecha,
+      monto: String(row.monto),
+      estado_pago: row.estado_pago,
+      notas: emailBody,
+      correos_adicionales: row.correos_adicionales,
+      archivo_url: row.archivo_url,
+    },
+  };
 }
 
 export async function deleteFactura(formData: FormData) {

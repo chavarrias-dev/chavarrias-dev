@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDownAZ, ArrowUpAZ, Pencil } from "lucide-react";
 import { ArchiveFileLink } from "@/components/files/archive-file-link";
 import { ComprobanteArchivoLink } from "@/components/facturas/comprobante-archivo-link";
+import { EditFacturaModal } from "@/components/facturas/edit-factura-modal";
 import { DeleteFacturaForm } from "@/components/facturas/delete-factura-form";
 import { FacturaPaymentStatusSelect } from "@/components/facturas/factura-payment-status-select";
 import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
@@ -119,6 +120,7 @@ export function FacturasListTable({
   showUnlinkedEmpty = false,
 }: FacturasListTableProps) {
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
+  const [editingFacturaId, setEditingFacturaId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -185,7 +187,9 @@ export function FacturasListTable({
               <th className="px-4 py-3 font-medium text-slate-700">Fecha</th>
               <th className="px-4 py-3 font-medium text-slate-700">Cliente</th>
               <th className="px-4 py-3 font-medium text-slate-700">Monto</th>
-              <th className="px-4 py-3 font-medium text-slate-700">Estado</th>
+              <th className="w-px whitespace-nowrap px-4 py-3 font-medium text-slate-700">
+                Estado
+              </th>
               <th className="px-4 py-3 font-medium text-slate-700">
                 Comprobante de pago
               </th>
@@ -272,7 +276,7 @@ export function FacturasListTable({
                         currency: "MXN",
                       })}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="w-px whitespace-nowrap px-4 py-3">
                       <FacturaPaymentStatusSelect
                         facturaId={f.id}
                         status={f.estado_pago}
@@ -320,14 +324,15 @@ export function FacturasListTable({
                     {isStaff ? (
                       <td className="px-3 py-2.5 sm:px-4 sm:py-3">
                         <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-                          <Link
-                            href={`/dashboard/facturas/${f.id}/edit`}
+                          <button
+                            type="button"
+                            onClick={() => setEditingFacturaId(f.id)}
                             aria-label="Editar"
                             className="inline-flex size-8 items-center justify-center rounded-md border border-[#227DE8]/30 text-[#227DE8] transition-colors duration-200 hover:bg-[#227DE8]/5 sm:size-auto sm:border-0 sm:bg-transparent sm:font-medium sm:underline-offset-2 sm:hover:underline"
                           >
                             <Pencil className="size-3.5 sm:hidden" aria-hidden />
                             <span className="hidden sm:inline">Editar</span>
-                          </Link>
+                          </button>
                           <DeleteFacturaForm facturaId={f.id} compact />
                         </div>
                       </td>
@@ -339,6 +344,12 @@ export function FacturasListTable({
           </tbody>
         </table>
       </div>
+      {isStaff ? (
+        <EditFacturaModal
+          facturaId={editingFacturaId}
+          onClose={() => setEditingFacturaId(null)}
+        />
+      ) : null}
     </div>
   );
 }
