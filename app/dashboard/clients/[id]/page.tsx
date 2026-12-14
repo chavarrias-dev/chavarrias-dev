@@ -32,6 +32,7 @@ import {
   complementoPorFactura,
   fetchComplementosPago,
 } from "@/lib/complemento-pago";
+import { fetchPedimentoArchivosMap } from "@/lib/pedimento-files";
 import { formatShortDate } from "@/lib/format-short-date";
 import { getUserRole } from "@/lib/supabase/profile-role";
 import {
@@ -190,7 +191,15 @@ export default async function ClientProfilePage({
     complemento_fecha_pago: porFactura[factura.id]?.fechaPago ?? null,
     complemento_archivo_url: porFactura[factura.id]?.archivoUrl ?? null,
   }));
-  const pedimentos = (pedimentosData ?? []) as PedimentoRow[];
+  const pedimentoBase = (pedimentosData ?? []) as PedimentoRow[];
+  const archivosPorPedimento = await fetchPedimentoArchivosMap(
+    supabase,
+    pedimentoBase.map((pedimento) => pedimento.id),
+  );
+  const pedimentos = pedimentoBase.map((pedimento) => ({
+    ...pedimento,
+    archivos: archivosPorPedimento[pedimento.id] ?? [],
+  }));
   const documentLabels = await getDocumentTypeLabels(supabase);
   const documentsByType = new Map(
     ((documentsData ?? []) as ClientDocumentRow[]).map((doc) => [

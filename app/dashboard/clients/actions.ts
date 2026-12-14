@@ -237,7 +237,7 @@ export async function deleteClient(formData: FormData) {
 
   const { data: pedimentosRows } = await admin
     .from("pedimentos")
-    .select("archivo_url")
+    .select("id, archivo_url")
     .eq("cliente_id", clientId);
 
   const { data: documentsRows } = await admin
@@ -255,11 +255,28 @@ export async function deleteClient(formData: FormData) {
     }
   }
 
+  const pedimentoIds: string[] = [];
   for (const row of pedimentosRows ?? []) {
-    const url = (row as { archivo_url?: string | null }).archivo_url;
+    const typed = row as { id?: string; archivo_url?: string | null };
+    if (typed.id) pedimentoIds.push(typed.id);
+    const url = typed.archivo_url;
     if (typeof url === "string" && url.trim()) {
       const p = storageObjectPathFromPublicUrl(url);
       if (p) pathsToRemove.add(p);
+    }
+  }
+
+  if (pedimentoIds.length > 0) {
+    const { data: pedimentoArchivos } = await admin
+      .from("pedimento_archivos")
+      .select("archivo_url")
+      .in("pedimento_id", pedimentoIds);
+    for (const row of pedimentoArchivos ?? []) {
+      const url = (row as { archivo_url?: string | null }).archivo_url;
+      if (typeof url === "string" && url.trim()) {
+        const p = storageObjectPathFromPublicUrl(url);
+        if (p) pathsToRemove.add(p);
+      }
     }
   }
 

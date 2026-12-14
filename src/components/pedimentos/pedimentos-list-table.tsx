@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownAZ, ArrowUpAZ } from "lucide-react";
-import { ArchiveFileLink } from "@/components/files/archive-file-link";
+import { PedimentoArchivoLinks } from "@/components/pedimentos/pedimento-archivo-links";
+import type { PedimentoArchivoItem } from "@/lib/pedimento-files";
 import { DeletePedimentoForm } from "@/components/pedimentos/delete-pedimento-form";
 import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
 import { formatPedimentoNumber } from "@/lib/pedimento-number";
@@ -16,6 +17,7 @@ export type PedimentosListRow = {
   aduana: string;
   cliente_id: string | null;
   archivo_url: string | null;
+  archivos?: PedimentoArchivoItem[];
   notas: string | null;
   created_at: string | null;
 };
@@ -166,7 +168,7 @@ export function PedimentosListTable({
               <th className="px-4 py-3 font-medium text-slate-700">Cierre</th>
               <th className="px-4 py-3 font-medium text-slate-700">Aduana</th>
               <th className="px-4 py-3 font-medium text-slate-700">Cliente</th>
-              <th className="px-4 py-3 font-medium text-slate-700">Archivo</th>
+              <th className="px-4 py-3 font-medium text-slate-700">Archivos</th>
               <th className="px-4 py-3 font-medium text-slate-700">Alta</th>
               {isStaff ? (
                 <th className="px-4 py-3 font-medium text-slate-700"> </th>
@@ -258,11 +260,10 @@ export function PedimentosListTable({
                         : "—"}
                     </td>
                     <td className="px-4 py-3">
-                      {p.archivo_url ? (
-                        <ArchiveFileLink href={p.archivo_url} />
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
+                      <PedimentoArchivoLinks
+                        archivos={p.archivos}
+                        archivoUrl={p.archivo_url}
+                      />
                     </td>
                     <td className="px-4 py-3 text-slate-500">
                       {p.created_at

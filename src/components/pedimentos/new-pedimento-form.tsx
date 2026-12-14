@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArchiveFileInput } from "@/components/files/archive-file-input";
+import { PedimentoArchiveFilesInput } from "@/components/files/pedimento-archive-files-input";
 import { MxDateInput } from "@/components/forms/mx-date-input";
 import type { ClientOption } from "@/components/clients/types";
 import { PedimentoNumberFields } from "@/components/pedimentos/pedimento-number-fields";
@@ -33,7 +33,7 @@ export function NewPedimentoForm({
           Nuevo pedimento
         </h1>
         <p className="mt-1.5 text-sm text-slate-500">
-          Registra un pedimento y adjunta PDF, ZIP o RAR si lo tienes.
+          Registra un pedimento y adjunta hasta 15 PDF, ZIP o RAR.
         </p>
       </header>
 
@@ -130,9 +130,9 @@ export function NewPedimentoForm({
 
         <div>
           <label htmlFor="archivo" className="mb-1.5 block text-sm font-medium text-slate-700">
-            Archivo (PDF, ZIP o RAR)
+            Archivos (PDF, ZIP o RAR)
           </label>
-          <ArchiveFileInput id="archivo" folder="pedimentos" />
+          <PedimentoArchiveFilesInput id="archivo" />
         </div>
 
         {errorMessage ? (

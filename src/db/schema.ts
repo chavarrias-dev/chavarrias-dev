@@ -100,6 +100,16 @@ export const pedimentos = pgTable("pedimentos", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const pedimentoArchivos = pgTable("pedimento_archivos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  pedimentoId: uuid("pedimento_id")
+    .notNull()
+    .references(() => pedimentos.id, { onDelete: "cascade" }),
+  archivoUrl: text("archivo_url").notNull(),
+  nombre: text("nombre").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const activityLogs = pgTable("activity_logs", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id")

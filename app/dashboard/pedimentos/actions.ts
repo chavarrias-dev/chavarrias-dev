@@ -3,15 +3,15 @@
 import { redirect } from "next/navigation";
 import { logActivity } from "@/lib/activity-log";
 import {
-  acceptedPedimentoPreuploadedUrl,
-  contentTypeForPedimentoArchive,
-  otherPedimentoArchivePaths,
+  acceptedPedimentoPreuploadedFiles,
   recordPedimentoArchivePath,
-  validatePedimentoArchiveFile,
-  verifyPedimentoArchiveFileMagic,
   verifyPedimentoPublicArchiveMagic,
-  type PedimentoArchiveKind,
 } from "@/lib/pedimento-archive";
+import {
+  applyPedimentoArchivoChanges,
+  insertPedimentoArchivos,
+  pedimentoStoragePaths,
+} from "@/lib/pedimento-files";
 import { normalizeFormDateToIso } from "@/lib/mx-date";
 import {
   isPedimentoNumberTaken,
@@ -19,10 +19,7 @@ import {
 } from "@/lib/pedimento-duplicates";
 import { parsePedimentoNumber, readPedimentoNumber } from "@/lib/pedimento-number";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import {
-  CRM_DOCUMENTS_BUCKET,
-  storageObjectPathFromPublicUrl,
-} from "@/lib/supabase-storage";
+import { CRM_DOCUMENTS_BUCKET } from "@/lib/supabase-storage";
 
 function emptyToNull(v: unknown): string | null {
   if (typeof v !== "string") return null;
@@ -50,16 +47,11 @@ function readFechaCierre(
   return { ok: true, value: cierre };
 }
 
-async function readPedimentoArchiveKindFromForm(
-  file: FormDataEntryValue | null,
-  fail: (message: string) => never,
-): Promise<PedimentoArchiveKind | null> {
-  if (!(file instanceof File) || file.size === 0) return null;
-  const validated = validatePedimentoArchiveFile(file);
-  if (!validated.ok) fail(validated.error);
-  const magic = await verifyPedimentoArchiveFileMagic(file, validated.kind);
-  if (!magic.ok) fail(magic.error);
-  return validated.kind;
+function readKeptArchivoIds(formData: FormData): string[] {
+  return formData
+    .getAll("archivo_conservar_id")
+    .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    .map((value) => value.trim());
 }
 
 export async function savePedimento(formData: FormData) {
@@ -92,11 +84,6 @@ export async function savePedimento(formData: FormData) {
     redirect("/dashboard/pedimentos/new?error=Cliente%20requerido");
   }
 
-  const file = formData.get("archivo");
-  const archiveKind = await readPedimentoArchiveKindFromForm(file, (message) => {
-    redirect(`/dashboard/pedimentos/new?error=${encodeURIComponent(message)}`);
-  });
-
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
@@ -112,7 +99,7 @@ export async function savePedimento(formData: FormData) {
     );
   }
 
-  const uploaded = acceptedPedimentoPreuploadedUrl(
+  const uploaded = acceptedPedimentoPreuploadedFiles(
     formData,
     `pedimentos/${user.id}/`,
   );
@@ -121,8 +108,8 @@ export async function savePedimento(formData: FormData) {
       `/dashboard/pedimentos/new?error=${encodeURIComponent(uploaded.error)}`,
     );
   }
-  if (uploaded.url) {
-    const remoteMagic = await verifyPedimentoPublicArchiveMagic(uploaded.url);
+  for (const file of uploaded.files) {
+    const remoteMagic = await verifyPedimentoPublicArchiveMagic(file.url);
     if (!remoteMagic.ok) {
       redirect(
         `/dashboard/pedimentos/new?error=${encodeURIComponent(remoteMagic.error)}`,
@@ -139,7 +126,7 @@ export async function savePedimento(formData: FormData) {
       aduana: aduana.trim(),
       cliente_id: clienteId.trim(),
       notas: emptyToNull(formData.get("notas")),
-      archivo_url: uploaded.url,
+      archivo_url: uploaded.files[0]?.url ?? null,
     })
     .select("id")
     .single();
@@ -150,26 +137,15 @@ export async function savePedimento(formData: FormData) {
     );
   }
 
-  if (!uploaded.url && file instanceof File && file.size > 0 && archiveKind) {
-    const path = recordPedimentoArchivePath(user.id, row.id, archiveKind);
-    const { error: upErr } = await supabase.storage
-      .from(CRM_DOCUMENTS_BUCKET)
-      .upload(path, file, {
-        contentType: contentTypeForPedimentoArchive(archiveKind),
-        upsert: true,
-      });
-    if (upErr) {
-      redirect(
-        `/dashboard/pedimentos/${row.id}/edit?error=${encodeURIComponent(`Error al subir el archivo: ${upErr.message}`)}`,
-      );
-    }
-    const { data: pub } = supabase.storage
-      .from(CRM_DOCUMENTS_BUCKET)
-      .getPublicUrl(path);
-    await supabase
-      .from("pedimentos")
-      .update({ archivo_url: pub.publicUrl })
-      .eq("id", row.id);
+  const insertedFiles = await insertPedimentoArchivos(
+    supabase,
+    row.id,
+    uploaded.files,
+  );
+  if (!insertedFiles.ok) {
+    redirect(
+      `/dashboard/pedimentos/${row.id}/edit?error=${encodeURIComponent(insertedFiles.error)}`,
+    );
   }
 
   await logActivity(supabase, {
@@ -224,13 +200,6 @@ export async function updatePedimento(formData: FormData) {
     );
   }
 
-  const file = formData.get("archivo");
-  const archiveKind = await readPedimentoArchiveKindFromForm(file, (message) => {
-    redirect(
-      `/dashboard/pedimentos/${id}/edit?error=${encodeURIComponent(message)}`,
-    );
-  });
-
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
@@ -256,7 +225,7 @@ export async function updatePedimento(formData: FormData) {
     );
   }
 
-  const uploaded = acceptedPedimentoPreuploadedUrl(
+  const uploaded = acceptedPedimentoPreuploadedFiles(
     formData,
     `pedimentos/${user.id}/`,
   );
@@ -265,13 +234,24 @@ export async function updatePedimento(formData: FormData) {
       `/dashboard/pedimentos/${id}/edit?error=${encodeURIComponent(uploaded.error)}`,
     );
   }
-  if (uploaded.url) {
-    const remoteMagic = await verifyPedimentoPublicArchiveMagic(uploaded.url);
-    if (!remoteMagic.ok) {
+
+  const legacyUrl =
+    (existing as { archivo_url?: string | null }).archivo_url ?? null;
+  const managesFiles = formData.get("archivos_pedimento") === "1";
+  let archivoUrl = legacyUrl;
+
+  if (managesFiles) {
+    const applied = await applyPedimentoArchivoChanges(supabase, id, {
+      keepIds: readKeptArchivoIds(formData),
+      legacyUrl,
+      additions: uploaded.files,
+    });
+    if (!applied.ok) {
       redirect(
-        `/dashboard/pedimentos/${id}/edit?error=${encodeURIComponent(remoteMagic.error)}`,
+        `/dashboard/pedimentos/${id}/edit?error=${encodeURIComponent(applied.error)}`,
       );
     }
+    archivoUrl = applied.archivoUrl;
   }
 
   const { error: updErr } = await supabase
@@ -283,7 +263,7 @@ export async function updatePedimento(formData: FormData) {
       aduana: aduana.trim(),
       cliente_id: clienteId.trim(),
       notas: emptyToNull(formData.get("notas")),
-      ...(uploaded.url ? { archivo_url: uploaded.url } : {}),
+      archivo_url: archivoUrl,
     })
     .eq("id", id);
 
@@ -291,44 +271,6 @@ export async function updatePedimento(formData: FormData) {
     redirect(
       `/dashboard/pedimentos/${id}/edit?error=${encodeURIComponent(updErr.message)}`,
     );
-  }
-
-  if (uploaded.url) {
-    const previous = storageObjectPathFromPublicUrl(
-      (existing as { archivo_url?: string | null }).archivo_url ?? "",
-    );
-    const next = storageObjectPathFromPublicUrl(uploaded.url);
-    if (previous && next && previous !== next) {
-      await supabase.storage.from(CRM_DOCUMENTS_BUCKET).remove([previous]);
-    }
-  } else if (file instanceof File && file.size > 0 && archiveKind) {
-    const path = recordPedimentoArchivePath(user.id, id, archiveKind);
-    const { error: upErr } = await supabase.storage
-      .from(CRM_DOCUMENTS_BUCKET)
-      .upload(path, file, {
-        contentType: contentTypeForPedimentoArchive(archiveKind),
-        upsert: true,
-      });
-    if (upErr) {
-      redirect(
-        `/dashboard/pedimentos/${id}/edit?error=${encodeURIComponent(`Error al subir el archivo: ${upErr.message}`)}`,
-      );
-    }
-    await supabase.storage
-      .from(CRM_DOCUMENTS_BUCKET)
-      .remove(otherPedimentoArchivePaths(user.id, id, archiveKind));
-    const { data: pub } = supabase.storage
-      .from(CRM_DOCUMENTS_BUCKET)
-      .getPublicUrl(path);
-    const { error: urlErr } = await supabase
-      .from("pedimentos")
-      .update({ archivo_url: pub.publicUrl })
-      .eq("id", id);
-    if (urlErr) {
-      redirect(
-        `/dashboard/pedimentos/${id}/edit?error=${encodeURIComponent(urlErr.message)}`,
-      );
-    }
   }
 
   await logActivity(supabase, {
@@ -371,15 +313,14 @@ export async function deletePedimento(formData: FormData) {
   const numeroLabel =
     (row as { numero_pedimento?: string }).numero_pedimento?.trim() ?? id;
 
-  if (row.archivo_url) {
-    const fromUrl = storageObjectPathFromPublicUrl(row.archivo_url);
-    const paths = [
-      recordPedimentoArchivePath(user.id, id, "pdf"),
-      recordPedimentoArchivePath(user.id, id, "zip"),
-      recordPedimentoArchivePath(user.id, id, "rar"),
-    ];
-    if (fromUrl) paths.push(fromUrl);
-    await supabase.storage.from(CRM_DOCUMENTS_BUCKET).remove(paths);
+  const paths = new Set(
+    await pedimentoStoragePaths(supabase, id, row.archivo_url ?? null),
+  );
+  for (const kind of ["pdf", "zip", "rar"] as const) {
+    paths.add(recordPedimentoArchivePath(user.id, id, kind));
+  }
+  if (paths.size > 0) {
+    await supabase.storage.from(CRM_DOCUMENTS_BUCKET).remove([...paths]);
   }
 
   const { error: delErr } = await supabase.from("pedimentos").delete().eq("id", id);

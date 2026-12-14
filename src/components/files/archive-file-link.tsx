@@ -9,6 +9,8 @@ type ArchiveFileLinkProps = {
   current?: boolean;
   /** When true, labels the ZIP as photos from the expediente. */
   photos?: boolean;
+  /** Nombre original del archivo, cuando hay varias partes. */
+  label?: string;
   className?: string;
 };
 
@@ -65,9 +67,11 @@ export function ArchiveFileLink({
   href,
   current = false,
   photos = false,
+  label,
   className = "inline-flex items-center gap-1.5 font-medium text-[#227DE8] underline-offset-2 hover:underline",
 }: ArchiveFileLinkProps) {
   const meta = linkLabel(href, current, photos);
+  const text = label?.trim() || meta.label;
 
   return (
     <a
@@ -76,9 +80,10 @@ export function ArchiveFileLink({
       rel="noopener noreferrer"
       className={className}
       download={meta.download}
+      title={text}
     >
       <span aria-hidden>{meta.emoji}</span>
-      {meta.label}
+      <span className={label ? "truncate" : undefined}>{text}</span>
     </a>
   );
 }

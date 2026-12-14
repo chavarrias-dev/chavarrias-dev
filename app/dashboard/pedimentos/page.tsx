@@ -4,6 +4,7 @@ import {
   PedimentosListTable,
   type PedimentosListRow,
 } from "@/components/pedimentos/pedimentos-list-table";
+import { fetchPedimentoArchivosMap } from "@/lib/pedimento-files";
 import { formatPedimentoNumber } from "@/lib/pedimento-number";
 import { getUserRole } from "@/lib/supabase/profile-role";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -113,7 +114,15 @@ export default async function PedimentosListPage({ searchParams }: PageProps) {
     clientsList.map((c) => [c.id, c.full_name]),
   );
 
-  const rows = (pedimentos ?? []) as PedimentosListRow[];
+  const baseRows = (pedimentos ?? []) as PedimentosListRow[];
+  const archivosPorPedimento = await fetchPedimentoArchivosMap(
+    supabase,
+    baseRows.map((row) => row.id),
+  );
+  const rows = baseRows.map((row) => ({
+    ...row,
+    archivos: archivosPorPedimento[row.id] ?? [],
+  }));
 
   return (
     <main className={DASHBOARD_PAGE_MAIN_CLASS}>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ClientOption } from "@/components/clients/types";
 import { EditPedimentoForm } from "@/components/pedimentos/edit-pedimento-form";
+import { fetchPedimentoArchivosMap } from "@/lib/pedimento-files";
 import { getUserRole } from "@/lib/supabase/profile-role";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -54,6 +55,8 @@ export default async function EditPedimentoPage({
   }
 
   const p = pedimento as PedimentoRecord;
+  const archivosPorPedimento = await fetchPedimentoArchivosMap(supabase, [p.id]);
+  const archivos = archivosPorPedimento[p.id] ?? [];
 
   const { data: clientRows } = await supabase
     .from("clients")
@@ -113,6 +116,7 @@ export default async function EditPedimentoPage({
           aduana: p.aduana,
           notas: p.notas,
           archivo_url: p.archivo_url,
+          archivos,
         }}
         clients={clients}
         errorMessage={errorMessage}

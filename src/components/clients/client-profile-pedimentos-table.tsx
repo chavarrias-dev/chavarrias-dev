@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArchiveFileLink } from "@/components/files/archive-file-link";
+import { PedimentoArchivoLinks } from "@/components/pedimentos/pedimento-archivo-links";
+import type { PedimentoArchivoItem } from "@/lib/pedimento-files";
 import { DeletePedimentoForm } from "@/components/pedimentos/delete-pedimento-form";
 import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
 import { formatShortDate } from "@/lib/format-short-date";
@@ -12,6 +13,7 @@ export type ClientProfilePedimentoRow = {
   fecha_cierre: string | null;
   aduana: string;
   archivo_url: string | null;
+  archivos?: PedimentoArchivoItem[];
 };
 
 type ClientProfilePedimentosTableProps = {
@@ -66,7 +68,7 @@ export function ClientProfilePedimentosTable({
                 <th className="px-4 py-3 font-medium text-slate-700">Apertura</th>
                 <th className="px-4 py-3 font-medium text-slate-700">Cierre</th>
                 <th className="px-4 py-3 font-medium text-slate-700">Aduana</th>
-                <th className="px-4 py-3 font-medium text-slate-700">Archivo</th>
+                <th className="px-4 py-3 font-medium text-slate-700">Archivos</th>
                 {isStaff ? (
                   <th className="px-4 py-3 font-medium text-slate-700"> </th>
                 ) : null}
@@ -99,11 +101,10 @@ export function ClientProfilePedimentosTable({
                     </td>
                     <td className="px-4 py-3 text-slate-700">{p.aduana}</td>
                     <td className="px-4 py-3">
-                      {p.archivo_url ? (
-                        <ArchiveFileLink href={p.archivo_url} />
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
+                      <PedimentoArchivoLinks
+                        archivos={p.archivos}
+                        archivoUrl={p.archivo_url}
+                      />
                     </td>
                     {isStaff ? (
                       <td className="px-4 py-3">

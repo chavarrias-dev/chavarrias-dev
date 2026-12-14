@@ -17,6 +17,8 @@ export const PEDIMENTO_ARCHIVE_MIME_TYPES = [
 export const PEDIMENTO_ARCHIVE_FILE_ERROR =
   "Solo se permiten archivos PDF, ZIP o RAR";
 
+export const PEDIMENTO_MAX_ARCHIVE_FILES = 15;
+
 export const PEDIMENTO_ARCHIVE_PDF_MAX_BYTES = 25 * 1024 * 1024;
 export const PEDIMENTO_ARCHIVE_COMPRESSED_MAX_BYTES = 100 * 1024 * 1024;
 
@@ -198,6 +200,62 @@ export function acceptedPedimentoPreuploadedUrl(
     return { ok: false, error: "El archivo subido no es válido" };
   }
   return { ok: true, url: trimmed };
+}
+
+export function sanitizePedimentoArchivoNombre(
+  raw: string,
+  fallbackUrl: string,
+): string {
+  const fromRaw = raw.split(/[/\\]/).pop()?.replace(/[\r\n]/g, "").trim() ?? "";
+  const fromUrl =
+    fallbackUrl.split("?")[0]?.split("#")[0]?.split("/").pop()?.trim() ?? "";
+  const base = (fromRaw || fromUrl || "archivo")
+    .replace(/[^\w.\- ()áéíóúñÁÉÍÓÚÑ]+/gi, "_")
+    .slice(0, 180);
+  return base || "archivo";
+}
+
+/** Varias partes ya subidas desde el navegador. El orden de URL y nombre coincide. */
+export function acceptedPedimentoPreuploadedFiles(
+  formData: FormData,
+  prefix: string,
+): { ok: true; files: { url: string; nombre: string }[] } | { ok: false; error: string } {
+  const rawUrls = formData.getAll("archivo_public_url");
+  const rawNames = formData.getAll("archivo_nombre");
+  const files: { url: string; nombre: string }[] = [];
+
+  for (let index = 0; index < rawUrls.length; index += 1) {
+    const raw = rawUrls[index];
+    if (typeof raw !== "string") continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+
+    const objectPath = storageObjectPathFromPublicUrl(trimmed);
+    const validExt = PEDIMENTO_ARCHIVE_EXTENSIONS.some((ext) =>
+      objectPath?.toLowerCase().endsWith(ext),
+    );
+    if (!objectPath || !objectPath.startsWith(prefix) || !validExt) {
+      return { ok: false, error: "Uno de los archivos subidos no es válido" };
+    }
+
+    const nameRaw = rawNames[index];
+    files.push({
+      url: trimmed,
+      nombre: sanitizePedimentoArchivoNombre(
+        typeof nameRaw === "string" ? nameRaw : "",
+        trimmed,
+      ),
+    });
+  }
+
+  if (files.length > PEDIMENTO_MAX_ARCHIVE_FILES) {
+    return {
+      ok: false,
+      error: `Un pedimento admite como máximo ${PEDIMENTO_MAX_ARCHIVE_FILES} archivos`,
+    };
+  }
+
+  return { ok: true, files };
 }
 
 /** Magic bytes: PDF %PDF, ZIP PK, RAR Rar! (4 and 5). */

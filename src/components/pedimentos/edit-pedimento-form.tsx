@@ -1,6 +1,9 @@
 import Link from "next/link";
-import { ArchiveFileLink } from "@/components/files/archive-file-link";
-import { ArchiveFileInput } from "@/components/files/archive-file-input";
+import { PedimentoArchiveFilesInput } from "@/components/files/pedimento-archive-files-input";
+import {
+  PEDIMENTO_LEGACY_ARCHIVO_ID,
+  type PedimentoArchivoItem,
+} from "@/lib/pedimento-files";
 import { MxDateInput } from "@/components/forms/mx-date-input";
 import type { ClientOption } from "@/components/clients/types";
 import { PedimentoNumberFields } from "@/components/pedimentos/pedimento-number-fields";
@@ -15,6 +18,7 @@ export type EditPedimentoInitial = {
   aduana: string;
   notas: string | null;
   archivo_url: string | null;
+  archivos?: PedimentoArchivoItem[];
 };
 
 type EditPedimentoFormProps = {
@@ -155,21 +159,30 @@ export function EditPedimentoForm({
           />
         </div>
 
-        {pedimento.archivo_url ? (
-          <div className="rounded-lg border border-slate-200 bg-slate-50/80 px-4 py-3 text-sm">
-            <span className="text-slate-600">Archivo actual: </span>
-            <ArchiveFileLink href={pedimento.archivo_url} current />
-          </div>
-        ) : null}
-
         <div>
           <label htmlFor="archivo" className="mb-1.5 block text-sm font-medium text-slate-700">
-            Reemplazar archivo (PDF, ZIP o RAR, opcional)
+            Archivos (PDF, ZIP o RAR)
           </label>
-          <ArchiveFileInput id="archivo" folder="pedimentos" />
-          <p className="mt-1.5 text-xs text-slate-500">
-            Si subes un archivo nuevo, sustituye al archivo anterior en el almacenamiento.
-          </p>
+          <PedimentoArchiveFilesInput
+            id="archivo"
+            existing={
+              pedimento.archivos && pedimento.archivos.length > 0
+                ? pedimento.archivos.map((file) => ({
+                    id: file.id,
+                    archivoUrl: file.archivo_url,
+                    nombre: file.nombre,
+                  }))
+                : pedimento.archivo_url
+                  ? [
+                      {
+                        id: PEDIMENTO_LEGACY_ARCHIVO_ID,
+                        archivoUrl: pedimento.archivo_url,
+                        nombre: "Archivo actual",
+                      },
+                    ]
+                  : []
+            }
+          />
         </div>
 
         {errorMessage ? (
