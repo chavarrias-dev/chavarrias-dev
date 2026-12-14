@@ -76,8 +76,17 @@ async function uploadFileWithProgress(
       }
       let message = `Error al subir el archivo (HTTP ${xhr.status})`;
       try {
-        const body = JSON.parse(xhr.responseText) as { message?: string };
-        if (body.message) message = `Error al subir el archivo: ${body.message}`;
+        const body = JSON.parse(xhr.responseText) as {
+          message?: string;
+          error?: string;
+        };
+        const remote = body.message || body.error || "";
+        if (/exceeded the maximum allowed size/i.test(remote)) {
+          message =
+            "El archivo supera el límite de Storage (suele ser 50 MB). En Supabase: Project Settings → Storage → Global file size limit, súbelo a 100 MB o más, y vuelve a intentar.";
+        } else if (remote) {
+          message = `Error al subir el archivo: ${remote}`;
+        }
       } catch {
         /* ignore */
       }
