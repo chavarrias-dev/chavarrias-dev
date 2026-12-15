@@ -4,10 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logActivity } from "@/lib/activity-log";
 import { removeEmptyComplementosPago } from "@/lib/complemento-pago";
-import {
-  COMPROBANTE_PAGO_MAX_FACTURAS,
-  isComprobanteArchivoUrl,
-} from "@/lib/comprobante-pago-file";
+import { isComprobanteArchivoUrl } from "@/lib/comprobante-pago-file";
 import { normalizeFormDateToIso } from "@/lib/mx-date";
 import { getUserRole } from "@/lib/supabase/profile-role";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -91,12 +88,6 @@ export async function saveComplementoPago(input: {
   ];
   if (facturaIds.length === 0) {
     return { ok: false, error: "Elige al menos una factura" };
-  }
-  if (facturaIds.length > COMPROBANTE_PAGO_MAX_FACTURAS) {
-    return {
-      ok: false,
-      error: `Un comprobante cubre como máximo ${COMPROBANTE_PAGO_MAX_FACTURAS} facturas`,
-    };
   }
 
   const complementoId = input.complementoId?.trim() ?? "";

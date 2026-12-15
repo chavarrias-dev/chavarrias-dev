@@ -12,7 +12,6 @@ import type {
 } from "@/lib/complemento-pago";
 import {
   COMPROBANTE_PAGO_ACCEPT,
-  COMPROBANTE_PAGO_MAX_FACTURAS,
   isComprobantePhotoUrl,
 } from "@/lib/comprobante-pago-file";
 import { formatShortDate } from "@/lib/format-short-date";
@@ -118,25 +117,11 @@ export function AgregarComprobantePagoButton({
   }
 
   function toggleFactura(id: string) {
-    if (selected.has(id)) {
-      setError(null);
-      setSelected((current) => {
-        const next = new Set(current);
-        next.delete(id);
-        return next;
-      });
-      return;
-    }
-    if (selected.size >= COMPROBANTE_PAGO_MAX_FACTURAS) {
-      setError(
-        `Un comprobante cubre como máximo ${COMPROBANTE_PAGO_MAX_FACTURAS} facturas`,
-      );
-      return;
-    }
     setError(null);
     setSelected((current) => {
       const next = new Set(current);
-      next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }
@@ -151,8 +136,8 @@ export function AgregarComprobantePagoButton({
       setError("Arrastra o selecciona el comprobante");
       return;
     }
-    if (selected.size < 1 || selected.size > COMPROBANTE_PAGO_MAX_FACTURAS) {
-      setError(`Elige de 1 a ${COMPROBANTE_PAGO_MAX_FACTURAS} facturas`);
+    if (selected.size < 1) {
+      setError("Elige al menos una factura");
       return;
     }
     setError(null);
@@ -209,7 +194,7 @@ export function AgregarComprobantePagoButton({
               Agregar comprobante de pago
             </h2>
             <p className="mt-0.5 text-sm text-slate-500">
-              Sube la foto o el PDF y elige de 1 a 3 facturas.
+              Sube la foto o el PDF y elige las facturas que cubre el pago.
             </p>
           </div>
           <button
@@ -325,7 +310,9 @@ export function AgregarComprobantePagoButton({
                 Facturas que cubre
               </p>
               <span className="text-xs text-slate-500">
-                {selected.size} de {COMPROBANTE_PAGO_MAX_FACTURAS}
+                {selected.size === 0
+                  ? "Ninguna seleccionada"
+                  : `${selected.size} seleccionada${selected.size === 1 ? "" : "s"}`}
               </span>
             </div>
             {!clienteId ? (
@@ -340,19 +327,14 @@ export function AgregarComprobantePagoButton({
               <ul className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
                 {visibleFacturas.map((factura) => {
                   const checked = selected.has(factura.id);
-                  const atLimit =
-                    !checked && selected.size >= COMPROBANTE_PAGO_MAX_FACTURAS;
                   const other = linkedByFactura.get(factura.id);
                   return (
                     <li key={factura.id}>
-                      <label
-                        className={`flex items-start gap-3 rounded-md px-2 py-2 ${atLimit ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-slate-50"}`}
-                      >
+                      <label className="flex cursor-pointer items-start gap-3 rounded-md px-2 py-2 hover:bg-slate-50">
                         <input
                           type="checkbox"
                           className="mt-0.5 size-4 accent-[#227DE8]"
                           checked={checked}
-                          disabled={atLimit}
                           onChange={() => toggleFactura(factura.id)}
                         />
                         <span className="text-sm text-slate-800">

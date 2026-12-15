@@ -1,6 +1,5 @@
 import { storageObjectPathFromPublicUrl } from "@/lib/supabase-storage";
 
-export const COMPROBANTE_PAGO_MAX_FACTURAS = 3;
 export const COMPROBANTE_PAGO_MAX_BYTES = 25 * 1024 * 1024;
 
 export const COMPROBANTE_PAGO_ACCEPT =

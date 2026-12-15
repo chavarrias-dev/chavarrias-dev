@@ -67,7 +67,7 @@ export const facturas = pgTable("facturas", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-/** Comprobante de pago (foto o PDF) que cubre de 1 a 3 facturas. */
+/** Comprobante de pago (foto o PDF) que cubre una o más facturas. */
 export const complementosPago = pgTable("complementos_pago", {
   id: uuid("id").primaryKey().defaultRandom(),
   clienteId: uuid("cliente_id")
