@@ -135,6 +135,141 @@ export async function getEvolutionConnectionState(): Promise<EvolutionConnection
   }
 }
 
+export type EvolutionConnectResult =
+  | {
+      ok: true;
+      instance: string;
+      state: string | null;
+      connected: boolean;
+      qrBase64: string | null;
+      pairingCode: string | null;
+      message: string;
+      raw: unknown;
+    }
+  | { ok: false; error: string };
+
+function asOptionalString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function extractQrBase64(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const root = body as Record<string, unknown>;
+  const direct = asOptionalString(root.base64);
+  if (direct) return direct.startsWith("data:") ? direct : `data:image/png;base64,${direct}`;
+  const qrcode = root.qrcode;
+  if (qrcode && typeof qrcode === "object") {
+    const nested = asOptionalString((qrcode as { base64?: unknown }).base64);
+    if (nested) {
+      return nested.startsWith("data:") ? nested : `data:image/png;base64,${nested}`;
+    }
+  }
+  return null;
+}
+
+function extractPairingCode(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const root = body as Record<string, unknown>;
+  const direct = asOptionalString(root.pairingCode);
+  if (direct) return direct;
+  const qrcode = root.qrcode;
+  if (qrcode && typeof qrcode === "object") {
+    return asOptionalString((qrcode as { pairingCode?: unknown }).pairingCode);
+  }
+  return null;
+}
+
+function extractConnectState(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const root = body as Record<string, unknown>;
+  if (root.instance && typeof root.instance === "object") {
+    return asOptionalString((root.instance as { state?: unknown }).state);
+  }
+  return asOptionalString(root.state) ?? asOptionalString(root.status);
+}
+
+/**
+ * Inicia/reconecta la instancia Evolution. Si hace falta escanear, devuelve QR en base64.
+ * GET `{EVOLUTION_API_URL}/instance/connect/{EVOLUTION_INSTANCE}`
+ */
+export async function connectEvolutionInstance(): Promise<EvolutionConnectResult> {
+  let config: ReturnType<typeof getEvolutionConfig>;
+  try {
+    config = getEvolutionConfig();
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : EVOLUTION_ENV_VARS_MISSING_HINT,
+    };
+  }
+
+  const url = `${config.baseUrl}/instance/connect/${encodeURIComponent(config.instance)}`;
+
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers: { apikey: config.apiKey },
+      cache: "no-store",
+    });
+
+    let body: unknown = null;
+    const rawText = await response.text();
+    if (rawText) {
+      try {
+        body = JSON.parse(rawText) as unknown;
+      } catch {
+        body = rawText;
+      }
+    }
+
+    if (!response.ok) {
+      return { ok: false, error: formatEvolutionError(response.status, body) };
+    }
+
+    const state = extractConnectState(body);
+    const qrBase64 = extractQrBase64(body);
+    const pairingCode = extractPairingCode(body);
+    const connected = (state ?? "").toLowerCase() === "open";
+
+    let message: string;
+    if (connected) {
+      message = `La instancia «${config.instance}» ya está conectada.`;
+    } else if (qrBase64) {
+      message =
+        "Escanea el código QR con WhatsApp (Dispositivos vinculados) para reconectar el bot.";
+    } else if (pairingCode) {
+      message = `Usa el código de emparejamiento ${pairingCode} en WhatsApp.`;
+    } else {
+      message =
+        "Se pidió la reconexión. Vuelve a revisar el estado en unos segundos.";
+    }
+
+    return {
+      ok: true,
+      instance: config.instance,
+      state,
+      connected,
+      qrBase64,
+      pairingCode,
+      message,
+      raw: body,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "No se pudo iniciar la reconexión con Evolution",
+    };
+  }
+}
+
 function formatEvolutionError(status: number, body: unknown): string {
   if (body === null || body === undefined) {
     return `Evolution API respondió ${status} sin cuerpo.`;

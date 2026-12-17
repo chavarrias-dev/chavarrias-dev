@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getEvolutionConnectionState } from "@/lib/evolution-whatsapp";
+import { isN8nWhatsappWebhookConfigured } from "@/lib/n8n-whatsapp";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type {
   WhatsappBotHealthCheck,
@@ -29,9 +30,14 @@ function overallFromChecks(
 export async function buildWhatsappBotHealthReport(): Promise<WhatsappBotHealthReport> {
   const checks: WhatsappBotHealthCheck[] = [];
   const checkedAt = new Date().toISOString();
+  const n8nConfigured = isN8nWhatsappWebhookConfigured();
+  let evolutionInstance: string | null = null;
+  let evolutionState: string | null = null;
+  let evolutionConnected = false;
 
   const evolution = await getEvolutionConnectionState();
   if (!evolution.ok) {
+    evolutionInstance = evolution.instance;
     checks.push({
       id: "evolution-connection",
       label: "Conexión Evolution (avisos automáticos)",
@@ -39,13 +45,18 @@ export async function buildWhatsappBotHealthReport(): Promise<WhatsappBotHealthR
       detail: evolution.error,
     });
   } else if (!evolution.connected) {
+    evolutionInstance = evolution.instance;
+    evolutionState = evolution.state;
     checks.push({
       id: "evolution-connection",
       label: "Conexión Evolution (avisos automáticos)",
       status: "error",
-      detail: `Instancia «${evolution.instance}» en estado «${evolution.state}». Debe estar «open» para enviar mensajes.`,
+      detail: `Instancia «${evolution.instance}» en estado «${evolution.state}». Debe estar «open» para enviar mensajes. Usa «Reconectar WhatsApp» y escanea el QR.`,
     });
   } else {
+    evolutionInstance = evolution.instance;
+    evolutionState = evolution.state;
+    evolutionConnected = true;
     checks.push({
       id: "evolution-connection",
       label: "Conexión Evolution (avisos automáticos)",
@@ -53,6 +64,15 @@ export async function buildWhatsappBotHealthReport(): Promise<WhatsappBotHealthR
       detail: `Instancia «${evolution.instance}» conectada (${evolution.state}).`,
     });
   }
+
+  checks.push({
+    id: "n8n-webhook",
+    label: "Webhook n8n",
+    status: n8nConfigured ? "ok" : "warn",
+    detail: n8nConfigured
+      ? "N8N_WHATSAPP_WEBHOOK_URL configurada. El CRM avisará a n8n al revisar o reconectar."
+      : "Falta N8N_WHATSAPP_WEBHOOK_URL. El CRM no puede pasar el estado a n8n todavía.",
+  });
 
   const twilioOk = envPresent(
     "TWILIO_ACCOUNT_SID",
@@ -184,5 +204,9 @@ export async function buildWhatsappBotHealthReport(): Promise<WhatsappBotHealthR
     checks,
     recentErrors,
     monitoredCount,
+    n8nConfigured,
+    evolutionInstance,
+    evolutionState,
+    evolutionConnected,
   };
 }
