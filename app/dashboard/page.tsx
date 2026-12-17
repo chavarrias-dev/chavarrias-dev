@@ -7,7 +7,10 @@ import {
 } from "@/components/dashboard/onboarding-tour";
 import { RecentClientsCard } from "@/components/dashboard/recent-clients-card";
 import { RecentFacturasCard } from "@/components/dashboard/recent-facturas-card";
-import { RecentInboxCard } from "@/components/dashboard/recent-inbox-card";
+import {
+  ChavarriasBotStatusCard,
+  type ChavarriasBotConnectionStatus,
+} from "@/components/dashboard/chavarrias-bot-status-card";
 import { RecentPedimentosCard } from "@/components/dashboard/recent-pedimentos-card";
 import { StorageChart } from "@/components/dashboard/storage-chart";
 import { DocumentExpiringCard } from "@/components/dashboard/document-expiring-card";
@@ -18,11 +21,7 @@ import {
   fetchDocumentAlerts,
   fetchPendingDocumentTypesForClient,
 } from "@/lib/document-status";
-import {
-  displayName,
-  type InboxMessagePreview,
-  type MessageProfile,
-} from "@/lib/messages";
+import { getEvolutionConnectionState } from "@/lib/evolution-whatsapp";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { db } from "@/db";
 import { clients, facturas, pedimentos } from "@/db/schema";
@@ -101,8 +100,7 @@ export default async function DashboardPage() {
     fecha: string;
   }[] = [];
 
-  let adminInboxMessages: InboxMessagePreview[] = [];
-  let adminUnreadMessageCount = 0;
+  let chavarriasBotStatus: ChavarriasBotConnectionStatus = "unavailable";
   let documentIssues = {
     totalClientsWithIssues: 0,
     clients: [] as Awaited<
@@ -173,74 +171,15 @@ export default async function DashboardPage() {
 
     const alertsPromise = fetchDocumentAlerts(supabase).catch(() => []);
 
-    const adminMessagesPromise =
+    const botStatusPromise =
       resolvedRole === "admin"
-        ? (async () => {
-            const [{ count: unreadCount }, { data: inboxRows }] =
-              await Promise.all([
-                supabase
-                  .from("messages")
-                  .select("*", { count: "exact", head: true })
-                  .eq("receiver_id", user.id)
-                  .eq("read", false),
-                supabase
-                  .from("messages")
-                  .select("id, sender_id, content, read, created_at")
-                  .eq("receiver_id", user.id)
-                  .order("read", { ascending: true })
-                  .order("created_at", { ascending: false })
-                  .limit(4),
-              ]);
-
-            const senderIds = [
-              ...new Set(
-                ((inboxRows ?? []) as { sender_id: string }[]).map(
-                  (row) => row.sender_id,
-                ),
-              ),
-            ];
-
-            let sendersById = new Map<string, MessageProfile>();
-            if (senderIds.length > 0) {
-              const { data: senderProfiles } = await supabase
-                .from("profiles")
-                .select("id, full_name, email, role")
-                .in("id", senderIds);
-
-              sendersById = new Map(
-                ((senderProfiles ?? []) as MessageProfile[]).map((p) => [
-                  p.id,
-                  p,
-                ]),
-              );
-            }
-
-            const messages = (
-              (inboxRows ?? []) as {
-                id: string;
-                sender_id: string;
-                content: string;
-                read: boolean;
-                created_at: string;
-              }[]
-            ).map((row) => {
-              const sender = sendersById.get(row.sender_id);
-              return {
-                id: row.id,
-                senderId: row.sender_id,
-                senderName: sender ? displayName(sender) : "Usuario",
-                content: row.content,
-                read: row.read,
-                createdAt: row.created_at,
-              };
-            });
-
-            return {
-              unreadCount: unreadCount ?? 0,
-              messages,
-            };
-          })().catch(() => ({ unreadCount: 0, messages: [] }))
-        : Promise.resolve({ unreadCount: 0, messages: [] });
+        ? getEvolutionConnectionState()
+            .then((result): ChavarriasBotConnectionStatus => {
+              if (!result.ok || !result.configured) return "unavailable";
+              return result.connected ? "connected" : "disconnected";
+            })
+            .catch((): ChavarriasBotConnectionStatus => "unavailable")
+        : Promise.resolve("unavailable" as ChavarriasBotConnectionStatus);
 
     const documentIssuesPromise =
       resolvedRole === "admin"
@@ -255,14 +194,14 @@ export default async function DashboardPage() {
       facturasRes,
       pedimentosRes,
       alertsRes,
-      adminMessagesRes,
+      botStatusRes,
       documentIssuesRes,
     ] = await Promise.all([
       clientsPromise,
       facturasPromise,
       pedimentosPromise,
       alertsPromise,
-      adminMessagesPromise,
+      botStatusPromise,
       documentIssuesPromise,
     ]);
 
@@ -270,8 +209,7 @@ export default async function DashboardPage() {
     recentFacturas = facturasRes;
     recentPedimentos = pedimentosRes;
     documentAlerts = alertsRes;
-    adminUnreadMessageCount = adminMessagesRes.unreadCount;
-    adminInboxMessages = adminMessagesRes.messages;
+    chavarriasBotStatus = botStatusRes;
     documentIssues = documentIssuesRes;
   } else {
     const facturasPromise = clienteOwnProfileId
@@ -419,10 +357,7 @@ export default async function DashboardPage() {
             totalClientsWithIssues={documentIssues.totalClientsWithIssues}
             clients={documentIssues.clients}
           />
-          <RecentInboxCard
-            messages={adminInboxMessages}
-            unreadCount={adminUnreadMessageCount}
-          />
+          <ChavarriasBotStatusCard status={chavarriasBotStatus} />
           <div className="card-hover-lift animate-card-in card-stagger-3 flex min-h-[220px] flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <h3 className="mb-2 text-sm font-medium tracking-tight text-slate-900">
               Almacenamiento

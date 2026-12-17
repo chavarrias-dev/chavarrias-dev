@@ -81,7 +81,7 @@ function buildAdminTourSteps(): DriveStep[] {
       popover: {
         title: "Resumen del dashboard",
         description:
-          "Aquí ves el resumen: documentos pendientes, mensajes y almacenamiento.",
+          "Aquí ves el resumen: documentos pendientes, conexión del Chavarrias bot y almacenamiento.",
         side: "bottom",
         align: "start",
       },

@@ -59,11 +59,11 @@ type N8nDelivery = {
 
 function n8nDeliveryLabel(n8n: N8nDelivery | null): string | null {
   if (!n8n) return null;
-  if (n8n.ok && n8n.delivered) return "Estado enviado a n8n.";
+  if (n8n.ok && n8n.delivered) return "Estado compartido con las alertas automáticas.";
   if (n8n.ok && !n8n.delivered) {
-    return n8n.reason || "n8n no recibió el aviso (webhook no configurado).";
+    return "La conexión se revisó. Las alertas externas aún no están configuradas.";
   }
-  return n8n.error || "No se pudo avisar a n8n.";
+  return "La conexión se revisó, pero no se pudo avisar al sistema de alertas.";
 }
 
 export function WhatsappBotHealthSection() {
@@ -198,13 +198,13 @@ export function WhatsappBotHealthSection() {
 
   return (
     <SettingsCard
-      title="Estado del bot de WhatsApp"
-      description="Revisa la conexión desde el CRM. El sistema puede pasar el estado, errores y QR a n8n para alertas y automatizaciones."
+      title="Chavarrias bot"
+      description="Aquí ves si el WhatsApp del bot está conectado. Si se desconecta, puedes volver a vincularlo con el código QR."
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-slate-600">
-          Al revisar o reconectar, el CRM consulta Evolution y, si está
-          configurado, envía el detalle a n8n.
+          Revisa el estado o reconecta el bot cuando haga falta. Si está
+          desconectado, los avisos automáticos no se envían.
         </p>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           {showReconnect ? (
@@ -237,7 +237,7 @@ export function WhatsappBotHealthSection() {
             ) : (
               <RefreshCw className="size-4" aria-hidden />
             )}
-            {loading ? "Revisando…" : "Revisar y avisar a n8n"}
+            {loading ? "Revisando…" : "Revisar conexión"}
           </button>
         </div>
       </div>
@@ -270,8 +270,7 @@ export function WhatsappBotHealthSection() {
           </p>
           <p className="mt-1 text-xs text-slate-500">
             En el celular: WhatsApp → Dispositivos vinculados → Vincular un
-            dispositivo. El mismo evento (con QR) se envió a n8n si el webhook
-            está activo.
+            dispositivo.
           </p>
           {qrBase64 ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -295,39 +294,39 @@ export function WhatsappBotHealthSection() {
       {report ? (
         <div className="space-y-4">
           <div
-            className={`rounded-lg border px-3.5 py-3 text-sm ${overallClass(report.overall)}`}
+            className={`rounded-lg border px-3.5 py-3 text-sm ${overallClass(
+              report.evolutionConnected ? "ok" : report.overall,
+            )}`}
           >
-            <p className="font-medium">{overallLabel(report.overall)}</p>
-            <p className="mt-0.5 text-xs opacity-90">
-              Revisado el {formatCheckedAt(report.checkedAt)}
-              {report.monitoredCount > 0
-                ? ` · ${report.monitoredCount} DODA(s) en monitoreo`
-                : ""}
-              {report.n8nConfigured ? " · n8n listo" : " · n8n sin webhook"}
-            </p>
+            <div className="flex items-start gap-2.5">
+              <StatusIcon
+                status={report.evolutionConnected ? "ok" : report.overall}
+              />
+              <div className="min-w-0">
+                <p className="font-medium">
+                  {report.evolutionConnected
+                    ? "Chavarrias bot conectado"
+                    : overallLabel(report.overall)}
+                </p>
+                <p className="mt-0.5 text-xs opacity-90">
+                  {report.evolutionConnected
+                    ? "Los avisos por WhatsApp pueden enviarse con normalidad."
+                    : "Si ves este aviso, usa «Reconectar WhatsApp» y escanea el código."}
+                </p>
+                <p className="mt-1 text-xs opacity-80">
+                  Revisado el {formatCheckedAt(report.checkedAt)}
+                  {report.monitoredCount > 0
+                    ? ` · ${report.monitoredCount} DODA(s) en seguimiento`
+                    : ""}
+                </p>
+              </div>
+            </div>
           </div>
-
-          <ul className="space-y-2">
-            {report.checks.map((check) => (
-              <li
-                key={check.id}
-                className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5"
-              >
-                <StatusIcon status={check.status} />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-900">
-                    {check.label}
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-600">{check.detail}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
 
           {report.recentErrors.length > 0 ? (
             <div>
               <p className="mb-2 text-sm font-medium text-slate-800">
-                Errores de envío recientes
+                Avisos que no se pudieron enviar
               </p>
               <ul className="max-h-56 space-y-2 overflow-y-auto">
                 {report.recentErrors.map((item) => (
@@ -336,7 +335,7 @@ export function WhatsappBotHealthSection() {
                     className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-950"
                   >
                     <p className="font-medium">
-                      DODA {item.numeroIntegracion?.trim() || item.id.slice(0, 8)}
+                      DODA {item.numeroIntegracion?.trim() || "sin número"}
                       {item.at ? (
                         <span className="font-normal text-amber-800">
                           {" "}
@@ -344,8 +343,9 @@ export function WhatsappBotHealthSection() {
                         </span>
                       ) : null}
                     </p>
-                    <p className="mt-1 break-words text-amber-900/90">
-                      {item.error}
+                    <p className="mt-1 text-amber-900/90">
+                      No se envió el aviso. Revisa la conexión del bot e
+                      inténtalo de nuevo.
                     </p>
                   </li>
                 ))}
