@@ -34,6 +34,107 @@ function getEvolutionConfig(): {
   return { baseUrl, instance, apiKey };
 }
 
+export type EvolutionConnectionStateResult =
+  | {
+      ok: true;
+      configured: true;
+      instance: string;
+      state: string;
+      connected: boolean;
+      raw: unknown;
+    }
+  | {
+      ok: false;
+      configured: boolean;
+      instance: string | null;
+      error: string;
+    };
+
+/**
+ * Consulta si la instancia Evolution está conectada a WhatsApp.
+ * GET `{EVOLUTION_API_URL}/instance/connectionState/{EVOLUTION_INSTANCE}`
+ */
+export async function getEvolutionConnectionState(): Promise<EvolutionConnectionStateResult> {
+  let config: ReturnType<typeof getEvolutionConfig>;
+  try {
+    config = getEvolutionConfig();
+  } catch (error) {
+    return {
+      ok: false,
+      configured: false,
+      instance: process.env.EVOLUTION_INSTANCE?.trim() || null,
+      error:
+        error instanceof Error
+          ? error.message
+          : EVOLUTION_ENV_VARS_MISSING_HINT,
+    };
+  }
+
+  const url = `${config.baseUrl}/instance/connectionState/${encodeURIComponent(config.instance)}`;
+
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers: { apikey: config.apiKey },
+      cache: "no-store",
+    });
+
+    let body: unknown = null;
+    const rawText = await response.text();
+    if (rawText) {
+      try {
+        body = JSON.parse(rawText) as unknown;
+      } catch {
+        body = rawText;
+      }
+    }
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        configured: true,
+        instance: config.instance,
+        error: formatEvolutionError(response.status, body),
+      };
+    }
+
+    const state =
+      (body &&
+        typeof body === "object" &&
+        (body as { instance?: { state?: unknown } }).instance &&
+        typeof (body as { instance: { state?: unknown } }).instance.state ===
+          "string"
+        ? (body as { instance: { state: string } }).instance.state
+        : null) ??
+      (body &&
+      typeof body === "object" &&
+      typeof (body as { state?: unknown }).state === "string"
+        ? (body as { state: string }).state
+        : null) ??
+      "unknown";
+
+    const normalized = state.toLowerCase();
+    return {
+      ok: true,
+      configured: true,
+      instance: config.instance,
+      state,
+      connected: normalized === "open",
+      raw: body,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      configured: true,
+      instance: config.instance,
+      error:
+        error instanceof Error
+          ? error.message
+          : "No se pudo contactar Evolution API",
+    };
+  }
+}
+
 function formatEvolutionError(status: number, body: unknown): string {
   if (body === null || body === undefined) {
     return `Evolution API respondió ${status} sin cuerpo.`;
@@ -74,14 +175,18 @@ export type SendEvolutionTextResult = {
  */
 /**
  * Destino Evolution: números individuales → 52 + 10 dígitos;
- * grupos (solo dígitos que empiezan con 1203) → `digits@g.us`.
+ * grupos → siempre `…@g.us` (no convertir el JID en teléfono).
  */
 export function resolveEvolutionDestination(raw: string): string {
   const trimmed = raw.trim();
   if (/@g\.us$/i.test(trimmed)) {
     return trimmed;
   }
+  // JIDs de grupo (nuevos 1203… o legacy número-timestamp) sin sufijo.
   if (/^\d+$/.test(trimmed) && trimmed.startsWith("1203")) {
+    return `${trimmed}@g.us`;
+  }
+  if (/^\d+-\d+$/.test(trimmed)) {
     return `${trimmed}@g.us`;
   }
   return normalizeEvolutionWhatsAppNumber(trimmed);

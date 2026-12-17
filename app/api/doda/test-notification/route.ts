@@ -66,20 +66,12 @@ export async function POST(req: Request) {
     );
   }
 
-  if (batch.notify_type === "group") {
-    return NextResponse.json(
-      {
-        ok: false,
-        error:
-          "La prueba por Evolution API solo está disponible en modo número individual. Cambia a «Número» e introduce el mismo valor que usarías en notify_whatsapp_number.",
-      },
-      { status: 400 },
-    );
-  }
-
   let toRaw: string | null = null;
   if (batch.notify_type === "individual" && batch.notify_whatsapp_number) {
     toRaw = normalizeWhatsAppIndividualRecipient(batch.notify_whatsapp_number);
+  } else if (batch.notify_type === "group" && batch.notify_whatsapp_group_id) {
+    const groupId = batch.notify_whatsapp_group_id.trim();
+    toRaw = /@g\.us$/i.test(groupId) ? groupId : `${groupId}@g.us`;
   }
 
   if (!toRaw) {

@@ -14,6 +14,7 @@ import { DodaWhatsappNotificationsSection } from "@/components/settings/doda-wha
 import { NotificationsSection } from "@/components/settings/notifications-section";
 import { ProfileSection } from "@/components/settings/profile-section";
 import { SecuritySection } from "@/components/settings/security-section";
+import { WhatsappBotHealthSection } from "@/components/settings/whatsapp-bot-health-section";
 import { WhatsappGroupsSettingsSection } from "@/components/settings/whatsapp-groups-settings-section";
 
 type SettingsTabId =
@@ -167,11 +168,15 @@ export function SettingsTabsClient(props: SettingsTabsClientProps) {
               initialNotifDocsAlert={props.initialNotifDocsAlert}
               initialNotifMessagesAlert={props.initialNotifMessagesAlert}
             />
+            {props.isStaff ? <WhatsappBotHealthSection /> : null}
             <DodaWhatsappNotificationsSection isAdmin={props.isAdmin} />
           </>
         ) : null}
         {activeTab === "grupos-whatsapp" && props.isAdmin ? (
-          <WhatsappGroupsSettingsSection />
+          <div className="space-y-6">
+            <WhatsappBotHealthSection />
+            <WhatsappGroupsSettingsSection />
+          </div>
         ) : null}
         {activeTab === "correo-facturas" && props.isAdmin ? (
           <div className="space-y-6">

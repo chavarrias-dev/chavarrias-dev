@@ -6,12 +6,14 @@ import {
   isSupportedDodaFile,
   runDodaLookupAndSave,
 } from "@/lib/doda-service";
+import { normalizeWhatsAppIndividualRecipient } from "@/lib/doda-notification-config";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
   downloadWhatsAppMedia,
   sendWhatsAppMessage,
   type WhatsAppIncomingMedia,
 } from "@/lib/whatsapp";
+import { normalizeCombinedWhatsAppNumber } from "@/lib/whatsapp-phone-input";
 
 export async function processWhatsAppDodaMedia(
   media: WhatsAppIncomingMedia,
@@ -37,12 +39,19 @@ export async function processWhatsAppDodaMedia(
     }
 
     const clienteId = await findClientIdByPhone(supabase, media.from);
+    const notifyNumber =
+      normalizeCombinedWhatsAppNumber(media.from) ??
+      normalizeWhatsAppIndividualRecipient(media.from);
 
     const { lookup } = await runDodaLookupAndSave({
       supabase,
       file,
       clienteId,
       whatsappPhone: media.from,
+      // Sin esto el cron no vigila el DODA ni manda liberado/reconocimiento.
+      isMonitored: true,
+      notifyType: notifyNumber ? "individual" : null,
+      notifyWhatsappNumber: notifyNumber,
       source: "whatsapp",
       notas: `WhatsApp message ${media.messageId}`,
       storagePathPrefix: `dodas/whatsapp/${media.from}`,

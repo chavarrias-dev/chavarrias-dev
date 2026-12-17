@@ -279,6 +279,15 @@ function buildDodaReconocimientoEvolutionMessage(doda: DodaRecord): string {
   ].join("\n");
 }
 
+function toEvolutionGroupJid(storedGroupId: string): string {
+  const trimmed = storedGroupId.trim();
+  if (/@g\.us$/i.test(trimmed)) {
+    return trimmed;
+  }
+  // Nunca normalizar un ID de grupo como teléfono (rompe JIDs que no empiezan en 1203).
+  return `${trimmed}@g.us`;
+}
+
 function resolveEvolutionWhatsAppDestination(
   doda: DodaRecord,
 ): { to: string; label: string } | null {
@@ -287,7 +296,7 @@ function resolveEvolutionWhatsAppDestination(
     if (!raw) {
       return null;
     }
-    return { to: raw, label: `Grupo ${raw}` };
+    return { to: toEvolutionGroupJid(raw), label: `Grupo ${raw}` };
   }
 
   if (doda.notify_type === "individual") {
@@ -303,6 +312,16 @@ function resolveEvolutionWhatsAppDestination(
       return null;
     }
     return { to: normalized, label: raw };
+  }
+
+  // DODAs viejos / bot: hay número pero no quedó notify_type.
+  const fallbackRaw =
+    doda.notify_whatsapp_number?.trim() || doda.whatsapp_phone?.trim() || "";
+  if (fallbackRaw) {
+    const normalized = normalizeWhatsAppIndividualRecipient(fallbackRaw);
+    if (normalized) {
+      return { to: normalized, label: fallbackRaw };
+    }
   }
 
   return null;
