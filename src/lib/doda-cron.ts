@@ -3,8 +3,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { processDodaSatRecheck } from "@/lib/doda-sat-recheck";
 import {
+  DODA_CONNECTION_ERROR_BACKOFF_MS,
   isDodaReconocimientoSatStatus,
   isDodaResolvedSatStatus,
+  isSatConnectionErrorMessage,
   MAX_DODAS_PER_CRON_RUN,
   MONITORING_STOPPED_REASON,
   satStatusesEqual,
@@ -104,6 +106,19 @@ export async function processMonitoredDodasBatch(
         error: "Sin URL del validador SAT",
       });
       continue;
+    }
+
+    if (
+      doda.last_checked_at &&
+      isSatConnectionErrorMessage(doda.lookup_error)
+    ) {
+      const lastCheckedMs = Date.parse(doda.last_checked_at);
+      if (
+        Number.isFinite(lastCheckedMs) &&
+        Date.now() - lastCheckedMs < DODA_CONNECTION_ERROR_BACKOFF_MS
+      ) {
+        continue;
+      }
     }
 
     if (index > 0) {

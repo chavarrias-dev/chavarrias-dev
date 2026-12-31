@@ -139,11 +139,13 @@ function formatTimeUntilNextReview(ms: number): string {
  */
 function MonitoringNextReviewLine({
   lastCheckedAt,
+  createdAt = null,
   lookupError = null,
   isChecking = false,
   onDue,
 }: {
   lastCheckedAt: string | null;
+  createdAt?: string | null;
   lookupError?: string | null;
   isChecking?: boolean;
   onDue?: () => void;
@@ -158,9 +160,10 @@ function MonitoringNextReviewLine({
     return () => window.clearInterval(interval);
   }, []);
 
-  const last = parseDodaInstant(lastCheckedAt);
-  const lastKey = lastCheckedAt ?? "";
-  const retryIntervalMs = isSatConnectionErrorMessage(lookupError)
+  const last = parseDodaInstant(lastCheckedAt) ?? parseDodaInstant(createdAt);
+  const lastKey = lastCheckedAt ?? createdAt ?? "";
+  const isBackedOff = isSatConnectionErrorMessage(lookupError);
+  const retryIntervalMs = isBackedOff
     ? DODA_CONNECTION_ERROR_BACKOFF_MS
     : DODA_CRON_INTERVAL_MS;
   const remaining =
@@ -233,6 +236,7 @@ function MonitoringNextReviewLine({
   return (
     <span className="block text-[11px] leading-snug text-orange-700">
       Próxima revisión en {formatTimeUntilNextReview(remaining)}
+      {isBackedOff ? " (pausa para evitar bloqueo)" : ""}
     </span>
   );
 }
@@ -363,6 +367,7 @@ function ClientGroupMobileSection({
                   <MonitoringBadge satStatus={doda.sat_status} />
                   <MonitoringNextReviewLine
                     lastCheckedAt={doda.last_checked_at ?? null}
+                    createdAt={doda.created_at ?? null}
                     lookupError={doda.lookup_error ?? null}
                     isChecking={checkingId === doda.id}
                     onDue={
@@ -607,6 +612,7 @@ function ClientGroupSection({
                     <MonitoringBadge satStatus={doda.sat_status} />
                     <MonitoringNextReviewLine
                       lastCheckedAt={doda.last_checked_at ?? null}
+                      createdAt={doda.created_at ?? null}
                       lookupError={doda.lookup_error ?? null}
                       isChecking={checkingId === doda.id}
                       onDue={

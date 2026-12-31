@@ -22,7 +22,7 @@ export const DODA_CRON_INTERVAL_MS = 20 * 1000;
 export const DODA_CONNECTION_ERROR_BACKOFF_MS = 2 * 60 * 1000;
 
 const SAT_CONNECTION_ERROR_MESSAGE_PATTERN =
-  /ERR_CONNECTION_TIMED_OUT|ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|ERR_CONNECTION_CLOSED|ERR_NAME_NOT_RESOLVED|ERR_ADDRESS_UNREACHABLE|ERR_INTERNET_DISCONNECTED|ERR_EMPTY_RESPONSE|ERR_NETWORK_CHANGED|TIMED_OUT|No se pudo conectar al (?:validador del )?SAT|El portal del SAT está (?:caído|presentando fallas)|Tiempo de espera agotado/i;
+  /ERR_CONNECTION_TIMED_OUT|ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|ERR_CONNECTION_CLOSED|ERR_NAME_NOT_RESOLVED|ERR_ADDRESS_UNREACHABLE|ERR_INTERNET_DISCONNECTED|ERR_EMPTY_RESPONSE|ERR_NETWORK_CHANGED|TIMED_OUT|Sin conexión con el SAT|SAT con fallas|SAT tardó en responder|Esperando 2 min|No se pudo conectar al (?:validador del )?SAT|El portal del SAT está (?:caído|presentando fallas)|Tiempo de espera agotado/i;
 
 /** True when a stored lookup_error indicates a SAT connection or timeout failure. */
 export function isSatConnectionErrorMessage(

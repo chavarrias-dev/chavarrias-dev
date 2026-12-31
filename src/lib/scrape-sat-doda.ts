@@ -30,13 +30,13 @@ const BODY_TEXT_PREVIEW_LENGTH = 500;
 const BODY_TEXT_LOG_CAP = 6000;
 
 export const SAT_PORTAL_SERVER_ERROR_MESSAGE =
-  "El portal del SAT está presentando fallas (error del servidor). Intenta de nuevo más tarde.";
+  "SAT con fallas. Reintentando en 2 min…";
 
 export const SAT_SERVER_UNREACHABLE_MESSAGE =
-  "No se pudo conectar al SAT desde el servidor (posible bloqueo temporal o intermitencia). Intenta más tarde o revisa manualmente.";
+  "Sin conexión con el SAT. Esperando 2 min para evitar bloqueo.";
 
 export const SAT_VALIDATOR_TIMEOUT_MESSAGE =
-  "No se pudo conectar al validador del SAT (tiempo de espera agotado). Puede haber intermitencia o bloqueo temporal.";
+  "SAT tardó en responder. Esperando 2 min para evitar bloqueo.";
 
 type SatPortalReachability = "server_error" | "unreachable" | "reachable";
 
@@ -96,7 +96,7 @@ async function resolveScrapeErrorReason(
   }
 
   if (/timeout/i.test(message)) {
-    return "Tiempo de espera agotado al cargar el validador del SAT. Requiere revisión manual.";
+    return SAT_VALIDATOR_TIMEOUT_MESSAGE;
   }
 
   return message;

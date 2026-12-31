@@ -10,6 +10,7 @@ import {
   isDodaResolvedSatStatus,
   MONITORING_STOPPED_REASON,
 } from "@/lib/doda-monitoring-constants";
+import { buildSatValidatorUrlFromIntegrationNumber } from "@/lib/doda-sat-details";
 import { processDodaSatRecheck } from "@/lib/doda-sat-recheck";
 import {
   DODA_RECORD_SELECT,
@@ -52,7 +53,13 @@ export async function performDodaRecheck(
     return { ok: false, status: 404, error: "DODA no encontrado" };
   }
 
-  if (!doda.qr_validator_url) {
+  const validatorUrl =
+    doda.qr_validator_url?.trim() ||
+    (doda.numero_integracion?.trim()
+      ? buildSatValidatorUrlFromIntegrationNumber(doda.numero_integracion)
+      : null);
+
+  if (!validatorUrl) {
     return {
       ok: false,
       status: 400,
@@ -62,7 +69,7 @@ export async function performDodaRecheck(
 
   try {
     const previousStatus = doda.sat_status;
-    const recheck = await processDodaSatRecheck(doda.qr_validator_url);
+    const recheck = await processDodaSatRecheck(validatorUrl);
     const checkedAt = recheck.lookedUpAt;
     const nextCheckCount = (doda.check_count ?? 0) + 1;
     const verified = recheck.lookupStatus === "verificado";
@@ -75,6 +82,7 @@ export async function performDodaRecheck(
     const { data: updated, error: updateError } = await supabase
       .from("dodas")
       .update({
+        qr_validator_url: recheck.validatorUrl ?? validatorUrl,
         last_checked_at: checkedAt,
         looked_up_at: checkedAt,
         check_count: nextCheckCount,
