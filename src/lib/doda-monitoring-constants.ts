@@ -18,6 +18,22 @@ export type MonitoringStoppedReason =
 /** Client auto-check + cron alignment (~every 20s). */
 export const DODA_CRON_INTERVAL_MS = 20 * 1000;
 
+/** Backoff before auto-retrying after a SAT connection/timeout error (2 min). */
+export const DODA_CONNECTION_ERROR_BACKOFF_MS = 2 * 60 * 1000;
+
+const SAT_CONNECTION_ERROR_MESSAGE_PATTERN =
+  /ERR_CONNECTION_TIMED_OUT|ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|ERR_CONNECTION_CLOSED|ERR_NAME_NOT_RESOLVED|ERR_ADDRESS_UNREACHABLE|ERR_INTERNET_DISCONNECTED|ERR_EMPTY_RESPONSE|ERR_NETWORK_CHANGED|TIMED_OUT|No se pudo conectar al (?:validador del )?SAT|El portal del SAT está (?:caído|presentando fallas)|Tiempo de espera agotado/i;
+
+/** True when a stored lookup_error indicates a SAT connection or timeout failure. */
+export function isSatConnectionErrorMessage(
+  message: string | null | undefined,
+): boolean {
+  if (!message?.trim()) {
+    return false;
+  }
+  return SAT_CONNECTION_ERROR_MESSAGE_PATTERN.test(message);
+}
+
 /** Lowercase + strip accents for SAT status matching. */
 export function foldSatStatusText(value: string): string {
   return value

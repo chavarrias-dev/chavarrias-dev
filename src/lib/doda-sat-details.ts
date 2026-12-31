@@ -3,6 +3,30 @@ import type { SatDodaDetails } from "@/lib/doda-types";
 export const SAT_VALIDATOR_BASE_URL =
   "https://siat.sat.gob.mx/app/qr/faces/pages/mobile/validadorqr.jsf";
 
+export const SAT_FALLBACK_VALIDATOR_BASE_URL =
+  "https://pecem.mat.sat.gob.mx/app/qr/ce/faces/pages/mobile/validadorqr.jsf";
+
+/** Returns the alternate SAT validator URL (siat <-> pecem) for fallback retries. */
+export function getAlternateSatValidatorUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname.toLowerCase();
+    const pathname = parsed.pathname.toLowerCase();
+    if (!pathname.includes("validadorqr.jsf")) {
+      return null;
+    }
+    if (hostname === "siat.sat.gob.mx") {
+      return `${SAT_FALLBACK_VALIDATOR_BASE_URL}${parsed.search}`;
+    }
+    if (hostname === "pecem.mat.sat.gob.mx") {
+      return `${SAT_VALIDATOR_BASE_URL}${parsed.search}`;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 const INTEGRATION_INPUT_PATTERN = /^[\d,\s]+$/;
 
 export function buildSatValidatorUrlFromIntegrationNumber(

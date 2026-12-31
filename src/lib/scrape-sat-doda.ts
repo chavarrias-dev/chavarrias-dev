@@ -10,9 +10,11 @@ import {
   canonicalizeDodaSatStatus,
   DODA_RECONOCIMIENTO_SAT_STATUS,
   DODA_RESOLVED_SAT_STATUS,
+  isSatConnectionErrorMessage,
 } from "@/lib/doda-monitoring-constants";
 import {
   extractIntegrationNumberFromUrl,
+  getAlternateSatValidatorUrl,
   SAT_VALIDATOR_BASE_URL,
 } from "@/lib/doda-sat-details";
 import { launchPuppeteerBrowser } from "@/lib/launch-puppeteer";
@@ -27,21 +29,23 @@ const SAT_PORTAL_CHECK_TIMEOUT_MS = 8_000;
 const BODY_TEXT_PREVIEW_LENGTH = 500;
 const BODY_TEXT_LOG_CAP = 6000;
 
-const SAT_CONNECTION_ERROR_PATTERN =
-  /ERR_CONNECTION_TIMED_OUT|ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|ERR_CONNECTION_CLOSED|ERR_NAME_NOT_RESOLVED|ERR_ADDRESS_UNREACHABLE|ERR_INTERNET_DISCONNECTED|ERR_EMPTY_RESPONSE|ERR_NETWORK_CHANGED|TIMED_OUT/i;
+export const SAT_PORTAL_SERVER_ERROR_MESSAGE =
+  "El portal del SAT está presentando fallas (error del servidor). Intenta de nuevo más tarde.";
 
-export const SAT_PORTAL_DOWN_MESSAGE =
-  "El portal del SAT está caído o no responde en este momento. Intenta de nuevo más tarde.";
+export const SAT_SERVER_UNREACHABLE_MESSAGE =
+  "No se pudo conectar al SAT desde el servidor (posible bloqueo temporal o intermitencia). Intenta más tarde o revisa manualmente.";
 
-function isSatConnectionError(message: string): boolean {
-  return SAT_CONNECTION_ERROR_PATTERN.test(message);
-}
+export const SAT_VALIDATOR_TIMEOUT_MESSAGE =
+  "No se pudo conectar al validador del SAT (tiempo de espera agotado). Puede haber intermitencia o bloqueo temporal.";
+
+type SatPortalReachability = "server_error" | "unreachable" | "reachable";
 
 /**
  * Lightweight reachability check against the SAT validator portal.
- * Returns true if the portal is unreachable, times out, or responds with 5xx.
+ * Distinguishes 5xx server errors from network/timeout failures (which can
+ * indicate either an outage or a datacenter IP block from the host).
  */
-async function isSatPortalDown(): Promise<boolean> {
+async function checkSatPortalReachability(): Promise<SatPortalReachability> {
   try {
     const response = await fetch(SAT_VALIDATOR_BASE_URL, {
       method: "GET",
@@ -61,14 +65,14 @@ async function isSatPortalDown(): Promise<boolean> {
       ok: response.ok,
     });
 
-    return response.status >= 500;
+    return response.status >= 500 ? "server_error" : "reachable";
   } catch (probeError) {
     console.warn("[scrape-sat-doda] SAT portal reachability check failed", {
       url: SAT_VALIDATOR_BASE_URL,
       error:
         probeError instanceof Error ? probeError.message : String(probeError),
     });
-    return true;
+    return "unreachable";
   }
 }
 
@@ -76,15 +80,19 @@ async function resolveScrapeErrorReason(
   validatorUrl: string,
   message: string,
 ): Promise<string> {
-  if (isSatConnectionError(message)) {
+  if (isSatConnectionErrorMessage(message)) {
     console.warn("[scrape-sat-doda] connection error, checking SAT portal", {
       validatorUrl,
       message,
     });
-    const portalDown = await isSatPortalDown();
-    return portalDown
-      ? SAT_PORTAL_DOWN_MESSAGE
-      : "No se pudo conectar al validador del SAT (tiempo de espera agotado). Puede haber intermitencia o bloqueo temporal.";
+    const reachability = await checkSatPortalReachability();
+    if (reachability === "server_error") {
+      return SAT_PORTAL_SERVER_ERROR_MESSAGE;
+    }
+    if (reachability === "unreachable") {
+      return SAT_SERVER_UNREACHABLE_MESSAGE;
+    }
+    return SAT_VALIDATOR_TIMEOUT_MESSAGE;
   }
 
   if (/timeout/i.test(message)) {
@@ -625,8 +633,15 @@ async function buildFailureOutcome(
 export async function scrapeSatDodaStatus(
   validatorUrl: string,
 ): Promise<SatDodaLookupOutcome> {
+  const alternateUrl = getAlternateSatValidatorUrl(validatorUrl);
+  const candidateUrls = alternateUrl
+    ? [validatorUrl, alternateUrl]
+    : [validatorUrl];
+
   let browser: Browser | null = null;
   let page: Page | null = null;
+  let activeUrl = validatorUrl;
+  let lastError: unknown = null;
 
   try {
     browser = await launchPuppeteerBrowser();
@@ -637,12 +652,49 @@ export async function scrapeSatDodaStatus(
     );
     await page.setViewport({ width: 1280, height: 900 });
 
-    console.log("[scrape-sat-doda] navigating", { validatorUrl });
+    let response: import("puppeteer-core").HTTPResponse | null = null;
 
-    const response = await page.goto(validatorUrl, {
-      waitUntil: "networkidle2",
-      timeout: NAVIGATION_TIMEOUT_MS,
-    });
+    for (let index = 0; index < candidateUrls.length; index += 1) {
+      activeUrl = candidateUrls[index]!;
+      const isFallback = index > 0;
+
+      console.log("[scrape-sat-doda] navigating", {
+        validatorUrl: activeUrl,
+        isFallback,
+      });
+
+      try {
+        response = await page.goto(activeUrl, {
+          waitUntil: "networkidle2",
+          timeout: NAVIGATION_TIMEOUT_MS,
+        });
+        lastError = null;
+        break;
+      } catch (navError) {
+        lastError = navError;
+        const navMessage =
+          navError instanceof Error ? navError.message : String(navError);
+        const hasNext = index + 1 < candidateUrls.length;
+
+        if (hasNext && isSatConnectionErrorMessage(navMessage)) {
+          console.warn(
+            "[scrape-sat-doda] primary SAT URL failed with connection error, retrying fallback",
+            {
+              failedUrl: activeUrl,
+              nextUrl: candidateUrls[index + 1],
+              message: navMessage,
+            },
+          );
+          continue;
+        }
+
+        throw navError;
+      }
+    }
+
+    if (lastError) {
+      throw lastError;
+    }
 
     await logPageDiagnostics(page, "after navigation", response);
 
@@ -656,7 +708,7 @@ export async function scrapeSatDodaStatus(
     const extracted = await extractSatValidatorData(page);
 
     console.log("[scrape-sat-doda] extraction result", {
-      validatorUrl,
+      validatorUrl: activeUrl,
       pageTitle: extracted.pageTitle,
       numeroIntegracion: extracted.numeroIntegracion,
       satStatus: extracted.satStatus,
@@ -670,7 +722,7 @@ export async function scrapeSatDodaStatus(
       console.error(
         "[scrape-sat-doda] no expected sections found — full page text below",
         {
-          validatorUrl,
+          validatorUrl: activeUrl,
           pageTitle: extracted.pageTitle,
           foundDodaKeywordInBody: extracted.foundDodaKeywordInBody,
           bodyText: extracted.bodyText.slice(0, BODY_TEXT_LOG_CAP),
@@ -678,7 +730,7 @@ export async function scrapeSatDodaStatus(
       );
       return buildFailureOutcome(
         page,
-        validatorUrl,
+        activeUrl,
         "El SAT cargó la página pero no se encontraron secciones de datos esperadas.",
       );
     }
@@ -708,7 +760,7 @@ export async function scrapeSatDodaStatus(
       console.error(
         "[scrape-sat-doda] status not found — full page text below",
         {
-          validatorUrl,
+          validatorUrl: activeUrl,
           pageTitle: extracted.pageTitle,
           numeroIntegracion: extracted.numeroIntegracion,
           datosGeneralesConsultados: extracted.datosGeneralesConsultados,
@@ -720,17 +772,17 @@ export async function scrapeSatDodaStatus(
       );
       return buildFailureOutcome(
         page,
-        validatorUrl,
+        activeUrl,
         "No se pudo identificar el estado del DODA en la respuesta del SAT.",
       );
     }
 
     return {
       ok: true,
-      validatorUrl,
+      validatorUrl: activeUrl,
       numeroIntegracion:
         extracted.numeroIntegracion?.trim() ||
-        extractIntegrationNumberFromUrl(validatorUrl),
+        extractIntegrationNumberFromUrl(activeUrl),
       satStatus,
       details: extracted.details,
       pedimentoInfo: extracted.pedimentoInfo,
@@ -740,21 +792,21 @@ export async function scrapeSatDodaStatus(
       error instanceof Error ? error.message : "Error desconocido al consultar SAT";
 
     console.error("[scrape-sat-doda] scrape failed", {
-      validatorUrl,
+      validatorUrl: activeUrl,
       message,
     });
 
-    const reason = await resolveScrapeErrorReason(validatorUrl, message);
+    const reason = await resolveScrapeErrorReason(activeUrl, message);
 
     if (page) {
       await logPageDiagnostics(page, "on error before failure");
-      return buildFailureOutcome(page, validatorUrl, reason);
+      return buildFailureOutcome(page, activeUrl, reason);
     }
 
     return {
       ok: false,
       reason,
-      validatorUrl,
+      validatorUrl: activeUrl,
     };
   } finally {
     if (browser) {

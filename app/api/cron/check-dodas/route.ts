@@ -3,7 +3,7 @@ import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
-export const maxDuration = 10;
+export const maxDuration = 300;
 
 export async function GET(req: Request) {
   if (!isAuthorizedCronRequest(req)) {

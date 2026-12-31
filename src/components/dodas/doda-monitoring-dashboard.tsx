@@ -27,7 +27,9 @@ import {
   type DodaDashboardRow,
 } from "@/lib/doda-dashboard-categories";
 import {
+  DODA_CONNECTION_ERROR_BACKOFF_MS,
   DODA_CRON_INTERVAL_MS,
+  isSatConnectionErrorMessage,
   isDodaReconocimientoSatStatus,
 } from "@/lib/doda-monitoring-constants";
 import { DASHBOARD_TABLE_SCROLL_CLASS } from "@/lib/dashboard-layout";
@@ -137,10 +139,12 @@ function formatTimeUntilNextReview(ms: number): string {
  */
 function MonitoringNextReviewLine({
   lastCheckedAt,
+  lookupError = null,
   isChecking = false,
   onDue,
 }: {
   lastCheckedAt: string | null;
+  lookupError?: string | null;
   isChecking?: boolean;
   onDue?: () => void;
 }) {
@@ -156,8 +160,11 @@ function MonitoringNextReviewLine({
 
   const last = parseDodaInstant(lastCheckedAt);
   const lastKey = lastCheckedAt ?? "";
+  const retryIntervalMs = isSatConnectionErrorMessage(lookupError)
+    ? DODA_CONNECTION_ERROR_BACKOFF_MS
+    : DODA_CRON_INTERVAL_MS;
   const remaining =
-    last != null ? last.getTime() + DODA_CRON_INTERVAL_MS - now : null;
+    last != null ? last.getTime() + retryIntervalMs - now : null;
 
   useEffect(() => {
     if (!onDueRef.current || isChecking) {
@@ -356,6 +363,7 @@ function ClientGroupMobileSection({
                   <MonitoringBadge satStatus={doda.sat_status} />
                   <MonitoringNextReviewLine
                     lastCheckedAt={doda.last_checked_at ?? null}
+                    lookupError={doda.lookup_error ?? null}
                     isChecking={checkingId === doda.id}
                     onDue={
                       onCheckNowRequest && !disableRowActions
@@ -599,6 +607,7 @@ function ClientGroupSection({
                     <MonitoringBadge satStatus={doda.sat_status} />
                     <MonitoringNextReviewLine
                       lastCheckedAt={doda.last_checked_at ?? null}
+                      lookupError={doda.lookup_error ?? null}
                       isChecking={checkingId === doda.id}
                       onDue={
                         onCheckNowRequest && !disableRowActions
