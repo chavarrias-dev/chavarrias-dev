@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { logActivity } from "@/lib/activity-log";
+import { cleanupDodaArtifacts } from "@/lib/doda-purge";
 import { getUserRole } from "@/lib/supabase/profile-role";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -33,7 +34,7 @@ export async function DELETE(_req: Request, context: RouteContext) {
 
   const { data: row, error: fetchError } = await supabase
     .from("dodas")
-    .select("id, numero_integracion")
+    .select("id, numero_integracion, archivo_url")
     .eq("id", id)
     .maybeSingle();
 
@@ -42,6 +43,11 @@ export async function DELETE(_req: Request, context: RouteContext) {
   }
 
   const admin = createSupabaseAdminClient();
+  await cleanupDodaArtifacts(admin, {
+    id,
+    archivoUrl: (row as { archivo_url?: string | null }).archivo_url ?? null,
+  });
+
   const { error: delError } = await admin.from("dodas").delete().eq("id", id);
 
   if (delError) {
@@ -55,7 +61,8 @@ export async function DELETE(_req: Request, context: RouteContext) {
     entityType: "doda",
     entityId: id,
     entityName:
-      row.numero_integracion ?? `DODA ${id.slice(0, 8)}`,
+      (row as { numero_integracion?: string | null }).numero_integracion ??
+      `DODA ${id.slice(0, 8)}`,
   });
 
   return NextResponse.json({ ok: true });

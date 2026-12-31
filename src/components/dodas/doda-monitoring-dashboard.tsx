@@ -365,7 +365,7 @@ function ClientGroupMobileSection({
                   />
                   {doda.lookup_error?.trim() ? (
                     <p
-                      className="mt-1.5 text-xs text-red-700"
+                      className="mt-1.5 text-xs text-red-700 [overflow-wrap:anywhere]"
                       title={doda.lookup_error}
                     >
                       {cleanDodaErrorMessage(doda.lookup_error)}
@@ -608,7 +608,7 @@ function ClientGroupSection({
                     />
                     {doda.lookup_error?.trim() ? (
                       <p
-                        className="mt-1.5 max-w-[220px] text-xs text-red-700"
+                        className="mt-1.5 max-w-[220px] text-xs text-red-700 [overflow-wrap:anywhere]"
                         title={doda.lookup_error}
                       >
                         {cleanDodaErrorMessage(doda.lookup_error)}

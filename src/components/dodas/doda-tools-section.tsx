@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import type { ClientOption } from "@/components/clients/types";
 import { DodaLookupUploader } from "@/components/dodas/doda-lookup-uploader";
+import { DodaPurgePreviousMonthsButton } from "@/components/dodas/doda-purge-previous-months-button";
 import { DodaScheduleSection } from "@/components/dodas/doda-schedule-section";
 import type { WhatsappGroupOption } from "@/components/dodas/doda-notify-destination-dialog";
 
@@ -27,6 +28,12 @@ export function DodaToolsSection({
         isAdmin={isAdmin}
         whatsappGroups={whatsappGroups}
       />
+
+      {isAdmin ? (
+        <div className="mt-6">
+          <DodaPurgePreviousMonthsButton />
+        </div>
+      ) : null}
 
       <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
         <button

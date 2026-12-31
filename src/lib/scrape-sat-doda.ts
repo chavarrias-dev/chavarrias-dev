@@ -11,7 +11,10 @@ import {
   DODA_RECONOCIMIENTO_SAT_STATUS,
   DODA_RESOLVED_SAT_STATUS,
 } from "@/lib/doda-monitoring-constants";
-import { extractIntegrationNumberFromUrl } from "@/lib/doda-sat-details";
+import {
+  extractIntegrationNumberFromUrl,
+  SAT_VALIDATOR_BASE_URL,
+} from "@/lib/doda-sat-details";
 import { launchPuppeteerBrowser } from "@/lib/launch-puppeteer";
 import {
   formatSatScrapeFailureReason,
@@ -20,8 +23,76 @@ import {
 
 const NAVIGATION_TIMEOUT_MS = 60_000;
 const CONTENT_TIMEOUT_MS = 45_000;
+const SAT_PORTAL_CHECK_TIMEOUT_MS = 8_000;
 const BODY_TEXT_PREVIEW_LENGTH = 500;
 const BODY_TEXT_LOG_CAP = 6000;
+
+const SAT_CONNECTION_ERROR_PATTERN =
+  /ERR_CONNECTION_TIMED_OUT|ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|ERR_CONNECTION_CLOSED|ERR_NAME_NOT_RESOLVED|ERR_ADDRESS_UNREACHABLE|ERR_INTERNET_DISCONNECTED|ERR_EMPTY_RESPONSE|ERR_NETWORK_CHANGED|TIMED_OUT/i;
+
+export const SAT_PORTAL_DOWN_MESSAGE =
+  "El portal del SAT está caído o no responde en este momento. Intenta de nuevo más tarde.";
+
+function isSatConnectionError(message: string): boolean {
+  return SAT_CONNECTION_ERROR_PATTERN.test(message);
+}
+
+/**
+ * Lightweight reachability check against the SAT validator portal.
+ * Returns true if the portal is unreachable, times out, or responds with 5xx.
+ */
+async function isSatPortalDown(): Promise<boolean> {
+  try {
+    const response = await fetch(SAT_VALIDATOR_BASE_URL, {
+      method: "GET",
+      signal: AbortSignal.timeout(SAT_PORTAL_CHECK_TIMEOUT_MS),
+      cache: "no-store",
+      redirect: "follow",
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+      },
+    });
+    void response.body?.cancel().catch(() => undefined);
+
+    console.log("[scrape-sat-doda] SAT portal reachability check", {
+      url: SAT_VALIDATOR_BASE_URL,
+      status: response.status,
+      ok: response.ok,
+    });
+
+    return response.status >= 500;
+  } catch (probeError) {
+    console.warn("[scrape-sat-doda] SAT portal reachability check failed", {
+      url: SAT_VALIDATOR_BASE_URL,
+      error:
+        probeError instanceof Error ? probeError.message : String(probeError),
+    });
+    return true;
+  }
+}
+
+async function resolveScrapeErrorReason(
+  validatorUrl: string,
+  message: string,
+): Promise<string> {
+  if (isSatConnectionError(message)) {
+    console.warn("[scrape-sat-doda] connection error, checking SAT portal", {
+      validatorUrl,
+      message,
+    });
+    const portalDown = await isSatPortalDown();
+    return portalDown
+      ? SAT_PORTAL_DOWN_MESSAGE
+      : "No se pudo conectar al validador del SAT (tiempo de espera agotado). Puede haber intermitencia o bloqueo temporal.";
+  }
+
+  if (/timeout/i.test(message)) {
+    return "Tiempo de espera agotado al cargar el validador del SAT. Requiere revisión manual.";
+  }
+
+  return message;
+}
 
 const SECTION_INTEGRACION = "Número de Integración";
 const SECTION_DATOS_GENERALES = "Datos Generales Consultados";
@@ -673,17 +744,16 @@ export async function scrapeSatDodaStatus(
       message,
     });
 
+    const reason = await resolveScrapeErrorReason(validatorUrl, message);
+
     if (page) {
       await logPageDiagnostics(page, "on error before failure");
-      const reason = /timeout/i.test(message)
-        ? "Tiempo de espera agotado al cargar el validador del SAT. Requiere revisión manual."
-        : message;
       return buildFailureOutcome(page, validatorUrl, reason);
     }
 
     return {
       ok: false,
-      reason: message,
+      reason,
       validatorUrl,
     };
   } finally {
